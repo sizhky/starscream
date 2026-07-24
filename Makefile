@@ -1,7 +1,7 @@
 APP_NAME := Codex Halo
 APP_BUNDLE := build/$(APP_NAME).app
 INSTALL_BUNDLE := $(HOME)/Applications/$(APP_NAME).app
-VERSION := 1.1.0
+VERSION := 1.2.0
 RELEASE_ARCHIVE := release/Codex-Halo-$(VERSION).zip
 
 .PHONY: build test package release install clean

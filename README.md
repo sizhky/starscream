@@ -5,6 +5,10 @@ enabled app finishes work. The glow stays until you interact with that app.
 When several apps finish, each app gets one full pulse before the next color.
 The overlay never takes mouse or keyboard focus.
 
+## Demo
+
+https://github.com/user-attachments/assets/777e7616-ccc7-4786-acbd-c7185b47e520
+
 ## Install
 
 ```bash

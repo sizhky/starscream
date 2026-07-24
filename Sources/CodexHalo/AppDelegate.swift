@@ -24,7 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingApplications = PendingApplications()
     private var cycleWorkItem: DispatchWorkItem?
     private var notRunningWorkItems: [String: DispatchWorkItem] = [:]
-    private var colorApplicationIdentifier: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -95,29 +94,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showHalo(for: bundleIdentifier)
     }
 
-    @objc private func chooseApplicationColor(_ sender: NSMenuItem) {
-        guard let bundleIdentifier = sender.representedObject as? String,
-              let application = preferences.application(bundleIdentifier: bundleIdentifier)
-        else {
-            return
-        }
-        colorApplicationIdentifier = bundleIdentifier
-        let panel = NSColorPanel.shared
-        panel.color = application.color
-        panel.showsAlpha = false
-        panel.setTarget(self)
-        panel.setAction(#selector(applicationColorChanged(_:)))
-        panel.orderFront(nil)
+    @objc private func selectApplicationColor(_ sender: NSMenuItem) {
+        guard let bundleIdentifier = sender.identifier?.rawValue,
+              let color = sender.representedObject as? NSColor else { return }
+        setApplicationColor(color, bundleIdentifier: bundleIdentifier)
     }
 
-    @objc private func applicationColorChanged(_ sender: NSColorPanel) {
-        guard let bundleIdentifier = colorApplicationIdentifier else { return }
+    @objc private func enterApplicationHexColor(_ sender: NSMenuItem) {
+        guard let bundleIdentifier = sender.identifier?.rawValue else { return }
+        DispatchQueue.main.async {
+            self.showHexInput(bundleIdentifier: bundleIdentifier)
+        }
+    }
+
+    private func showHexInput(bundleIdentifier: String) {
+        let input = NSTextField(string: "")
+        input.placeholderString = "#7C3AED"
+        input.frame.size.width = 220
+        let alert = NSAlert()
+        alert.messageText = "Enter Hex Color"
+        alert.informativeText = "Use six hexadecimal digits."
+        alert.accessoryView = input
+        alert.addButton(withTitle: "Set Color")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        while alert.runModal() == .alertFirstButtonReturn {
+            guard let color = color(fromHex: input.stringValue) else {
+                alert.informativeText = "Enter a value like #7C3AED."
+                continue
+            }
+            setApplicationColor(color, bundleIdentifier: bundleIdentifier)
+            return
+        }
+    }
+
+    private func color(fromHex input: String) -> NSColor? {
+        let hex = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard hex.count == 6, let value = UInt64(hex, radix: 16) else { return nil }
+        return NSColor(
+            calibratedRed: CGFloat((value >> 16) & 0xff) / 255,
+            green: CGFloat((value >> 8) & 0xff) / 255,
+            blue: CGFloat(value & 0xff) / 255,
+            alpha: 1
+        )
+    }
+
+    private func setApplicationColor(_ color: NSColor, bundleIdentifier: String) {
         preferences.applications = preferences.applications.map {
-            $0.bundleIdentifier == bundleIdentifier ? $0.withColor(sender.color) : $0
+            $0.bundleIdentifier == bundleIdentifier ? $0.withColor(color) : $0
         }
         if pendingApplications.current == bundleIdentifier {
             showCurrentApplication()
         }
+        rebuildApplicationMenu()
     }
 
     @objc private func removeApplication(_ sender: NSMenuItem) {
@@ -333,12 +363,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 keyEquivalent: ""
             )
             testItem.representedObject = application.bundleIdentifier
-            let colorItem = submenu.addItem(
-                withTitle: "Choose Color…",
-                action: #selector(chooseApplicationColor(_:)),
+            let colorMenu = NSMenu()
+            for (index, title) in ["Green", "Orange", "Blue", "Purple", "Yellow"].enumerated() {
+                let components = nextColorComponents(index)
+                let color = NSColor(
+                    calibratedRed: components[0],
+                    green: components[1],
+                    blue: components[2],
+                    alpha: components[3]
+                )
+                let colorItem = colorMenu.addItem(
+                    withTitle: title,
+                    action: #selector(selectApplicationColor(_:)),
+                    keyEquivalent: ""
+                )
+                colorItem.identifier = NSUserInterfaceItemIdentifier(application.bundleIdentifier)
+                colorItem.representedObject = color
+                colorItem.state = application.color == color ? .on : .off
+            }
+            colorMenu.addItem(.separator())
+            let hexItem = colorMenu.addItem(
+                withTitle: "Enter Hex…",
+                action: #selector(enterApplicationHexColor(_:)),
                 keyEquivalent: ""
             )
-            colorItem.representedObject = application.bundleIdentifier
+            hexItem.identifier = NSUserInterfaceItemIdentifier(application.bundleIdentifier)
+            let colorItem = NSMenuItem(title: "Choose Color", action: nil, keyEquivalent: "")
+            colorItem.submenu = colorMenu
+            submenu.addItem(colorItem)
             submenu.addItem(.separator())
             let removeItem = submenu.addItem(
                 withTitle: "Disable",
