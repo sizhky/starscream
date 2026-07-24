@@ -13,13 +13,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var enableItem: NSMenuItem!
     private var loginItem: NSMenuItem!
     private var durationItems: [NSMenuItem] = []
+    private var hideWhenCodexIsNotRunning: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         configureMenu()
         eventMonitor.onCodexCompletion = { [weak self] in self?.showHalo() }
         interactionMonitor.onInteraction = { [weak self] in
-            self?.haloController.hideHalo()
+            self?.hideHalo()
         }
         eventMonitor.onError = { [weak self] error in
             self?.statusItem.button?.toolTip = "Local trigger failed: \(error)"
@@ -73,8 +74,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showHalo() {
         guard preferences.enabled else { return }
+        hideWhenCodexIsNotRunning?.cancel()
+        hideWhenCodexIsNotRunning = nil
         haloController.showHalo(duration: preferences.duration)
-        interactionMonitor.start()
+        if interactionMonitor.isCodexRunning {
+            interactionMonitor.start()
+        } else {
+            interactionMonitor.stop()
+            let item = DispatchWorkItem { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.hideHalo()
+                }
+            }
+            hideWhenCodexIsNotRunning = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: item)
+        }
+    }
+
+    private func hideHalo() {
+        hideWhenCodexIsNotRunning?.cancel()
+        hideWhenCodexIsNotRunning = nil
+        interactionMonitor.stop()
+        haloController.hideHalo()
     }
 
     private func configureMenu() {

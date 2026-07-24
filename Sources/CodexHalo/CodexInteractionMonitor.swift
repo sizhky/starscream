@@ -4,6 +4,7 @@ import ApplicationServices
 @MainActor
 final class CodexInteractionMonitor: NSObject {
     var onInteraction: (() -> Void)?
+    var isCodexRunning: Bool { !codexApplications().isEmpty }
 
     private var eventMonitor: Any?
     private var observingTermination = false

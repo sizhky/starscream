@@ -3,7 +3,7 @@
 Codex Halo puts a pulsing green glow around every connected Mac display when
 Codex finishes a turn. The glow stays until you click or scroll inside Codex,
 or type while Codex is frontmost. The overlay never takes mouse or keyboard
-focus.
+focus. If Codex is not running, the glow stops after seven seconds.
 
 ## Install
 
