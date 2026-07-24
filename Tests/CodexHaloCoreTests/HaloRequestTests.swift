@@ -7,6 +7,17 @@ import Testing
     #expect(HaloRequest.accepts(data))
 }
 
+@Test func readsApplicationBundleIdentifier() {
+    let data = Data(
+        "POST /halo?app=com.anthropic.claudefordesktop HTTP/1.1\r\n\r\n".utf8
+    )
+    #expect(HaloRequest.accepts(data))
+    #expect(
+        HaloRequest.applicationBundleIdentifier(data)
+            == "com.anthropic.claudefordesktop"
+    )
+}
+
 @Test func rejectsOtherRoutesAndMethods() {
     #expect(!HaloRequest.accepts(Data("GET /halo HTTP/1.1\r\n\r\n".utf8)))
     #expect(!HaloRequest.accepts(Data("POST /other HTTP/1.1\r\n\r\n".utf8)))

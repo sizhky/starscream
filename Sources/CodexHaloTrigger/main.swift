@@ -2,7 +2,7 @@ import CodexHaloCore
 import Darwin
 import Foundation
 
-private func triggerHalo() -> Bool {
+private func triggerHalo(bundleIdentifier: String) -> Bool {
     let descriptor = socket(AF_INET, SOCK_STREAM, 0)
     guard descriptor >= 0 else { return false }
     defer { Darwin.close(descriptor) }
@@ -28,8 +28,11 @@ private func triggerHalo() -> Bool {
     }
     guard connected == 0 else { return false }
 
+    let encodedIdentifier = bundleIdentifier.addingPercentEncoding(
+        withAllowedCharacters: .urlQueryAllowed
+    ) ?? bundleIdentifier
     let request = Data(
-        "POST /halo HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        "POST /halo?app=\(encodedIdentifier) HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             .utf8
     )
     request.withUnsafeBytes {
@@ -84,7 +87,44 @@ if arguments.first == "--install-config" {
     }
 }
 
-if CodexNotification.isTurnCompletion(arguments: arguments) {
-    _ = triggerHalo()
+if arguments.first == "--install-claude-config" {
+    let settingsURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".claude/settings.json")
+    do {
+        let current = try Data(contentsOf: settingsURL)
+        let triggerPath = URL(fileURLWithPath: CommandLine.arguments[0])
+            .standardizedFileURL.path
+        let updated = try ClaudeHookInstaller.install(
+            in: current,
+            triggerPath: triggerPath,
+            bundleIdentifier: "com.anthropic.claudefordesktop"
+        )
+        if updated != current {
+            let backupURL = settingsURL.appendingPathExtension(
+                "codex-halo-backup"
+            )
+            try current.write(to: backupURL, options: .atomic)
+            try updated.write(to: settingsURL, options: .atomic)
+            print("Installed Claude halo hook; backup: \(backupURL.path)")
+        } else {
+            print("Claude halo hook is already installed")
+        }
+        exit(EXIT_SUCCESS)
+    } catch {
+        FileHandle.standardError.write(
+            Data("Claude hook install failed: \(error)\n".utf8)
+        )
+        exit(EXIT_FAILURE)
+    }
+}
+
+let applicationMarker = arguments.firstIndex(of: "--app")
+let requestedApplication = applicationMarker.flatMap { marker in
+    arguments.indices.contains(marker + 1) ? arguments[marker + 1] : nil
+}
+if requestedApplication != nil || CodexNotification.isTurnCompletion(arguments: arguments) {
+    _ = triggerHalo(
+        bundleIdentifier: requestedApplication ?? "com.openai.codex"
+    )
 }
 runPreviousNotifier(arguments: arguments)

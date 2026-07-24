@@ -27,9 +27,10 @@ final class HaloWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func show(duration: TimeInterval) {
+    func show(duration: TimeInterval, color: NSColor) {
         setFrame(screen?.frame ?? frame, display: true)
         orderFrontRegardless()
+        (contentView as? HaloView)?.setColor(color)
         (contentView as? HaloView)?.show(duration: duration)
     }
 

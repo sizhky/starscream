@@ -1,7 +1,7 @@
 APP_NAME := Codex Halo
 APP_BUNDLE := build/$(APP_NAME).app
 INSTALL_BUNDLE := $(HOME)/Applications/$(APP_NAME).app
-VERSION := 1.0.1
+VERSION := 1.1.0
 RELEASE_ARCHIVE := release/Codex-Halo-$(VERSION).zip
 
 .PHONY: build test package release install clean
@@ -31,6 +31,7 @@ install: test package
 	rm -rf "$(INSTALL_BUNDLE)"
 	ditto "$(APP_BUNDLE)" "$(INSTALL_BUNDLE)"
 	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-config
+	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-claude-config
 	open "$(INSTALL_BUNDLE)"
 
 clean:

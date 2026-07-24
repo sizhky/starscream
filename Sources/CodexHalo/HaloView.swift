@@ -1,4 +1,5 @@
 import AppKit
+import CodexHaloCore
 import QuartzCore
 
 final class HaloView: NSView {
@@ -11,33 +12,22 @@ final class HaloView: NSView {
         layer?.backgroundColor = NSColor.clear.cgColor
 
         glowLayer.fillColor = NSColor.clear.cgColor
-        glowLayer.strokeColor = NSColor(
-            calibratedRed: 0,
-            green: 1,
-            blue: 0.30,
-            alpha: 0.62
-        ).cgColor
         glowLayer.lineWidth = 24
-        glowLayer.shadowColor = NSColor.systemGreen.cgColor
         glowLayer.shadowRadius = 54
         glowLayer.shadowOpacity = 1
         glowLayer.shadowOffset = .zero
 
         coreLayer.fillColor = NSColor.clear.cgColor
-        coreLayer.strokeColor = NSColor(
-            calibratedRed: 0.18,
-            green: 1,
-            blue: 0.38,
-            alpha: 1
-        ).cgColor
         coreLayer.lineWidth = 12
-        coreLayer.shadowColor = NSColor.systemGreen.cgColor
         coreLayer.shadowRadius = 24
         coreLayer.shadowOpacity = 1
         coreLayer.shadowOffset = .zero
 
         layer?.addSublayer(glowLayer)
         layer?.addSublayer(coreLayer)
+        setColor(
+            NSColor(calibratedRed: 0.18, green: 1, blue: 0.38, alpha: 1)
+        )
         updatePaths()
     }
 
@@ -57,6 +47,14 @@ final class HaloView: NSView {
             $0.opacity = 0
             $0.add(opacityAnimation(duration: duration), forKey: "halo")
         }
+    }
+
+    func setColor(_ color: NSColor) {
+        let rgb = color.usingColorSpace(.deviceRGB) ?? .systemGreen
+        glowLayer.strokeColor = rgb.withAlphaComponent(0.62).cgColor
+        glowLayer.shadowColor = rgb.cgColor
+        coreLayer.strokeColor = rgb.cgColor
+        coreLayer.shadowColor = rgb.cgColor
     }
 
     func stop() {
@@ -82,17 +80,16 @@ final class HaloView: NSView {
 
     private func opacityAnimation(duration: TimeInterval) -> CAKeyframeAnimation {
         let animation = CAKeyframeAnimation(keyPath: "opacity")
-        animation.values = [0.18, 1, 0.38, 1, 0.18]
-        animation.keyTimes = [0, 0.18, 0.5, 0.82, 1]
+        let values = HaloPulse.opacityValues()
+        let sampleCount = values.count - 1
+        animation.values = values
+        animation.keyTimes = (0...sampleCount).map {
+            NSNumber(value: Double($0) / Double(sampleCount))
+        }
         animation.duration = duration
         animation.repeatCount = .infinity
         animation.isRemovedOnCompletion = false
-        animation.timingFunctions = [
-            CAMediaTimingFunction(name: .easeOut),
-            CAMediaTimingFunction(name: .easeInEaseOut),
-            CAMediaTimingFunction(name: .easeInEaseOut),
-            CAMediaTimingFunction(name: .easeIn),
-        ]
+        animation.calculationMode = .linear
         return animation
     }
 }

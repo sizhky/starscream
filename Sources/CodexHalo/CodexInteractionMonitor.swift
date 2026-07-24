@@ -1,13 +1,18 @@
 import AppKit
 import ApplicationServices
+import CodexHaloCore
 
 @MainActor
-final class CodexInteractionMonitor: NSObject {
-    var onInteraction: (() -> Void)?
-    var isCodexRunning: Bool { !codexApplications().isEmpty }
+final class ApplicationInteractionMonitor: NSObject {
+    var onInteraction: ((String) -> Void)?
 
     private var eventMonitor: Any?
     private var observingTermination = false
+    private var bundleIdentifiers: Set<String> = []
+
+    func isApplicationRunning(_ bundleIdentifier: String) -> Bool {
+        !applications(bundleIdentifier: bundleIdentifier).isEmpty
+    }
 
     func requestPermission() {
         let options = [
@@ -16,8 +21,10 @@ final class CodexInteractionMonitor: NSObject {
         AXIsProcessTrustedWithOptions(options)
     }
 
-    func start() {
+    func start(bundleIdentifiers: Set<String>) {
         stop()
+        guard !bundleIdentifiers.isEmpty else { return }
+        self.bundleIdentifiers = bundleIdentifiers
         let events: NSEvent.EventTypeMask = [
             .leftMouseDown,
             .rightMouseDown,
@@ -55,6 +62,7 @@ final class CodexInteractionMonitor: NSObject {
             )
             observingTermination = false
         }
+        bundleIdentifiers = []
     }
 
     @objc private func applicationTerminated(_ notification: Notification) {
@@ -63,8 +71,9 @@ final class CodexInteractionMonitor: NSObject {
         ] as? NSRunningApplication else {
             return
         }
-        if isCodex(application) {
-            finish()
+        if let bundleIdentifier = application.bundleIdentifier,
+           bundleIdentifiers.contains(bundleIdentifier) {
+            onInteraction?(bundleIdentifier)
         }
     }
 
@@ -72,58 +81,46 @@ final class CodexInteractionMonitor: NSObject {
         switch type {
         case .keyDown:
             if let frontmost = NSWorkspace.shared.frontmostApplication,
-               isCodex(frontmost) {
-                finish()
+               let bundleIdentifier = frontmost.bundleIdentifier,
+               bundleIdentifiers.contains(bundleIdentifier) {
+                onInteraction?(bundleIdentifier)
             }
         case .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
-            if let location, isInsideCodexWindow(location) {
-                finish()
+            if let location,
+               let bundleIdentifier = application(at: location) {
+                onInteraction?(bundleIdentifier)
             }
         default:
             break
         }
     }
 
-    private func finish() {
-        stop()
-        onInteraction?()
-    }
-
-    private func isInsideCodexWindow(_ location: CGPoint) -> Bool {
-        let processIdentifiers = Set(codexApplications().map(\.processIdentifier))
-        guard !processIdentifiers.isEmpty,
+    private func application(at location: CGPoint) -> String? {
+        let applicationsByProcess = Dictionary(
+            uniqueKeysWithValues: bundleIdentifiers.flatMap { bundleIdentifier in
+                applications(bundleIdentifier: bundleIdentifier).map {
+                    ($0.processIdentifier, bundleIdentifier)
+                }
+            }
+        )
+        guard !applicationsByProcess.isEmpty,
               let windowList = CGWindowListCopyWindowInfo(
                 [.optionOnScreenOnly, .excludeDesktopElements],
                 kCGNullWindowID
               ) as? [[String: Any]]
         else {
-            return false
+            return nil
         }
-        return windowList.contains { window in
-            guard let owner = window[kCGWindowOwnerPID as String] as? pid_t,
-                  processIdentifiers.contains(owner),
-                  let layer = window[kCGWindowLayer as String] as? Int,
-                  layer == 0,
-                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
-            else {
-                return false
-            }
-            return frame.contains(location)
-        }
+        return applicationAtPoint(
+            location,
+            windows: windowList,
+            applicationsByProcess: applicationsByProcess
+        )
     }
 
-    private func codexApplications() -> [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications.filter(isCodex)
-    }
-
-    private func isCodex(_ application: NSRunningApplication) -> Bool {
-        guard application.activationPolicy == .regular else { return false }
-        let name = application.localizedName?.lowercased()
-        let appName = application.bundleURL?.lastPathComponent.lowercased()
-        return name == "codex"
-            || name == "chatgpt"
-            || appName == "codex.app"
-            || appName == "chatgpt.app"
+    private func applications(bundleIdentifier: String) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter {
+            $0.bundleIdentifier == bundleIdentifier
+        }
     }
 }

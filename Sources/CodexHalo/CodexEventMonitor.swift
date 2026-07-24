@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class CodexEventMonitor {
-    var onCodexCompletion: (@MainActor @Sendable () -> Void)?
+    var onCodexCompletion: (@MainActor @Sendable (String?) -> Void)?
     var onError: ((Error) -> Void)?
 
     private let sources: [CodexCompletionSource]
@@ -10,7 +10,9 @@ final class CodexEventMonitor {
     init(sources: [CodexCompletionSource]) {
         self.sources = sources
         for source in sources {
-            source.onCompletion = { [weak self] in self?.onCodexCompletion?() }
+            source.onCompletion = { [weak self] bundleIdentifier in
+                self?.onCodexCompletion?(bundleIdentifier)
+            }
         }
     }
 

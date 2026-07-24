@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 final class LocalHTTPCompletionSource: CodexCompletionSource, @unchecked Sendable {
-    var onCompletion: (@MainActor @Sendable () -> Void)?
+    var onCompletion: (@MainActor @Sendable (String?) -> Void)?
 
     private let queue = DispatchQueue(label: "CodexHalo.LocalHTTP")
     private var socketDescriptor: Int32 = -1
@@ -88,8 +88,11 @@ final class LocalHTTPCompletionSource: CodexCompletionSource, @unchecked Sendabl
             _ = send(client, $0.baseAddress, $0.count, 0)
         }
         if accepted {
+            let bundleIdentifier = HaloRequest.applicationBundleIdentifier(
+                Data(buffer.prefix(count))
+            )
             let completion = onCompletion
-            DispatchQueue.main.async { completion?() }
+            DispatchQueue.main.async { completion?(bundleIdentifier) }
         }
     }
 }

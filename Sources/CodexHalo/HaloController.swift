@@ -18,9 +18,9 @@ final class HaloController {
         reconcileScreens()
     }
 
-    func showHalo(duration: TimeInterval) {
+    func showHalo(duration: TimeInterval, color: NSColor) {
         reconcileScreens()
-        windows.values.forEach { $0.show(duration: duration) }
+        windows.values.forEach { $0.show(duration: duration, color: color) }
     }
 
     func hideHalo() {
