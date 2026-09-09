@@ -32,6 +32,7 @@ install: test package
 	ditto "$(APP_BUNDLE)" "$(INSTALL_BUNDLE)"
 	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-config
 	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-claude-config
+	-pkill -x CodexHalo
 	open "$(INSTALL_BUNDLE)"
 
 clean:

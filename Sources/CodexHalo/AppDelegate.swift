@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let preferences = HaloPreferences()
     private let haloController = HaloController()
     private let interactionMonitor = ApplicationInteractionMonitor()
+    private let shortcutMonitor = GlobalShortcutMonitor()
     private let eventMonitor = CodexEventMonitor(
         sources: [LocalHTTPCompletionSource()]
     )
@@ -20,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var enableItem: NSMenuItem!
     private var loginItem: NSMenuItem!
     private var durationItems: [NSMenuItem] = []
+    private var shortcutItems: [NSMenuItem] = []
     private var applicationMenu = NSMenu()
     private var pendingApplications = PendingApplications()
     private var cycleWorkItem: DispatchWorkItem?
@@ -37,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventMonitor.onError = { [weak self] error in
             self?.statusItem.button?.toolTip = "Local trigger failed: \(error)"
         }
+        shortcutMonitor.onTrigger = { [weak self] in
+            self?.dismissCurrentHalo()
+        }
+        applyDismissShortcut()
         eventMonitor.start()
         interactionMonitor.requestPermission()
         enableLoginIfNeeded()
@@ -45,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         eventMonitor.stop()
         interactionMonitor.stop()
+        shortcutMonitor.stop()
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -70,6 +77,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func selectDuration(_ sender: NSMenuItem) {
         preferences.duration = sender.representedObject as? Double ?? 3
         updateDurationMenu()
+    }
+
+    @objc private func selectDismissShortcut(_ sender: NSMenuItem) {
+        preferences.dismissShortcut = sender.representedObject as? HaloShortcut
+        applyDismissShortcut()
+        updateShortcutMenu()
+    }
+
+    private func applyDismissShortcut() {
+        let shortcut = preferences.dismissShortcut
+        let registered = shortcutMonitor.update(shortcut: shortcut)
+        logger.log(
+            "dismiss shortcut \(shortcut?.title ?? "off", privacy: .public); registered \(registered, privacy: .public)"
+        )
+        guard !registered else { return }
+        statusItem.button?.toolTip =
+            "Another application holds \(shortcut?.title ?? "") — pick a different shortcut"
+    }
+
+    private func dismissCurrentHalo() {
+        guard let bundleIdentifier = pendingApplications.current else { return }
+        clearHalo(for: bundleIdentifier)
     }
 
     @objc private func toggleLogin() {
@@ -332,6 +361,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsMenu.addItem(durationItem)
         updateDurationMenu()
 
+        let shortcutMenu = NSMenu()
+        let shortcutChoices: [HaloShortcut?] = [nil] + HaloShortcut.presets
+        shortcutItems = shortcutChoices.map { shortcut in
+            let item = shortcutMenu.addItem(
+                withTitle: shortcut?.title ?? "Off",
+                action: #selector(selectDismissShortcut(_:)),
+                keyEquivalent: ""
+            )
+            if let shortcut { item.representedObject = shortcut }
+            return item
+        }
+        let shortcutItem = NSMenuItem(
+            title: "Dismiss Shortcut",
+            action: nil,
+            keyEquivalent: ""
+        )
+        shortcutItem.submenu = shortcutMenu
+        settingsMenu.addItem(shortcutItem)
+        updateShortcutMenu()
+
         loginItem = NSMenuItem(
             title: "Start at Login",
             action: #selector(toggleLogin),
@@ -350,6 +399,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateDurationMenu() {
         durationItems.forEach {
             $0.state = ($0.representedObject as? Double) == preferences.duration ? .on : .off
+        }
+    }
+
+    private func updateShortcutMenu() {
+        shortcutItems.forEach {
+            let shortcut = $0.representedObject as? HaloShortcut
+            $0.state = shortcut == preferences.dismissShortcut ? .on : .off
         }
     }
 

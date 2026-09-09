@@ -7,7 +7,7 @@ final class ApplicationInteractionMonitor: NSObject {
     var onInteraction: ((String) -> Void)?
 
     private var eventMonitor: Any?
-    private var observingTermination = false
+    private var observingWorkspace = false
     private var bundleIdentifiers: Set<String> = []
 
     func isApplicationRunning(_ bundleIdentifier: String) -> Bool {
@@ -42,11 +42,17 @@ final class ApplicationInteractionMonitor: NSObject {
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
-            selector: #selector(applicationTerminated(_:)),
+            selector: #selector(applicationChanged(_:)),
             name: NSWorkspace.didTerminateApplicationNotification,
             object: nil
         )
-        observingTermination = true
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(applicationChanged(_:)),
+            name: NSWorkspace.didActivateApplicationNotification,
+            object: nil
+        )
+        observingWorkspace = true
     }
 
     func stop() {
@@ -54,27 +60,37 @@ final class ApplicationInteractionMonitor: NSObject {
             NSEvent.removeMonitor(eventMonitor)
             self.eventMonitor = nil
         }
-        if observingTermination {
+        if observingWorkspace {
             NSWorkspace.shared.notificationCenter.removeObserver(
                 self,
                 name: NSWorkspace.didTerminateApplicationNotification,
                 object: nil
             )
-            observingTermination = false
+            NSWorkspace.shared.notificationCenter.removeObserver(
+                self,
+                name: NSWorkspace.didActivateApplicationNotification,
+                object: nil
+            )
+            observingWorkspace = false
         }
         bundleIdentifiers = []
     }
 
-    @objc private func applicationTerminated(_ notification: Notification) {
+    /// The application quit, or the user brought it to the front.
+    ///
+    /// Command-Tab never reaches a global key monitor, because the switcher
+    /// takes those keys. Activation reports the same fact as a click: the user
+    /// turned to the application.
+    @objc private func applicationChanged(_ notification: Notification) {
         guard let application = notification.userInfo?[
             NSWorkspace.applicationUserInfoKey
-        ] as? NSRunningApplication else {
+        ] as? NSRunningApplication,
+              let bundleIdentifier = application.bundleIdentifier,
+              bundleIdentifiers.contains(bundleIdentifier)
+        else {
             return
         }
-        if let bundleIdentifier = application.bundleIdentifier,
-           bundleIdentifiers.contains(bundleIdentifier) {
-            onInteraction?(bundleIdentifier)
-        }
+        onInteraction?(bundleIdentifier)
     }
 
     private func handle(type: NSEvent.EventType, location: CGPoint?) {

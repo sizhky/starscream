@@ -1,4 +1,5 @@
 import AppKit
+import CodexHaloCore
 
 struct HaloApplication: Codable, Hashable {
     let name: String
@@ -36,6 +37,7 @@ final class HaloPreferences {
         static let enabled = "halo.enabled"
         static let duration = "halo.duration"
         static let applications = "halo.applications"
+        static let dismissShortcut = "halo.dismissShortcut"
     }
 
     private let defaults: UserDefaults
@@ -45,6 +47,7 @@ final class HaloPreferences {
         defaults.register(defaults: [
             Key.enabled: true,
             Key.duration: 3.0,
+            Key.dismissShortcut: HaloShortcut.presets[0].id,
         ])
     }
 
@@ -56,6 +59,23 @@ final class HaloPreferences {
     var duration: TimeInterval {
         get { defaults.double(forKey: Key.duration) }
         set { defaults.set(newValue, forKey: Key.duration) }
+    }
+
+    /// The key combination that dismisses the halo now on screen.
+    /// `nil` means the user turned the shortcut off.
+    var dismissShortcut: HaloShortcut? {
+        get {
+            guard let id = defaults.string(forKey: Key.dismissShortcut) else {
+                return nil
+            }
+            return HaloShortcut.preset(id: id)
+        }
+        set {
+            defaults.set(
+                newValue?.id ?? HaloShortcut.offID,
+                forKey: Key.dismissShortcut
+            )
+        }
     }
 
     var applications: [HaloApplication] {

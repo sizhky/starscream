@@ -32,6 +32,9 @@ Restart Codex after the first install so it reloads the `notify` command.
 Open **Settings > Applications** from the dotted-circle menu-bar icon to add
 apps, test one app, choose its color, or disable it. **Cycle Duration** controls
 the length of one full pulse before the next pending app appears.
+**Dismiss Shortcut** picks the system-wide key that hides the color now on
+screen; the next pending app takes over at once. It starts at ⌘Escape, and
+**Off** removes it.
 
 You can also trigger it directly:
 
