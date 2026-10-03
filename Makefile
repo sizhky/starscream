@@ -18,7 +18,7 @@ package: build
 	cp Resources/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
 	cp .build/release/CodexHalo "$(APP_BUNDLE)/Contents/MacOS/"
 	cp .build/release/CodexHaloTrigger "$(APP_BUNDLE)/Contents/MacOS/"
-	codesign --force --deep --sign - "$(APP_BUNDLE)"
+	codesign --force --deep --sign - -r='designated => identifier "com.yeshwanth.CodexHalo"' "$(APP_BUNDLE)"
 
 release: test package
 	mkdir -p release
@@ -33,6 +33,7 @@ install: test package
 	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-config
 	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-claude-config
 	-pkill -x CodexHalo
+	sleep 1
 	open "$(INSTALL_BUNDLE)"
 
 clean:

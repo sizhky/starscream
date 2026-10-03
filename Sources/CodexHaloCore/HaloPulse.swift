@@ -28,4 +28,17 @@ public enum HaloPulse {
             return minimum + ((1 - minimum) * sine)
         }
     }
+
+    /// Opacity samples for the slow build-up of an unanswered halo: smoothstep
+    /// from `minimum` to full, so it starts and ends with zero slope.
+    public static func rampValues(
+        sampleCount: Int = 60,
+        minimum: Double = 0.15
+    ) -> [Double] {
+        precondition(sampleCount >= 2)
+        return (0...sampleCount).map { sample in
+            let t = Double(sample) / Double(sampleCount)
+            return minimum + ((1 - minimum) * t * t * (3 - 2 * t))
+        }
+    }
 }

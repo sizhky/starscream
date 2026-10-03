@@ -22,3 +22,10 @@ import Testing
     let values = HaloPulse.opacityValues(holdFraction: 0)
     #expect(values.filter { abs($0 - 1) < 0.000_001 }.count == 1)
 }
+
+@Test func rampClimbsFromMinimumToFull() {
+    let values = HaloPulse.rampValues()
+    #expect(abs(values.first! - 0.15) < 0.000_001)
+    #expect(abs(values.last! - 1) < 0.000_001)
+    #expect(zip(values, values.dropFirst()).allSatisfy(<))
+}

@@ -24,14 +24,21 @@ final class HaloView: NSView {
         return peakAlpha * (1 + cos(Double.pi * fade)) / 2
     }
 
+    /// Seconds an unanswered halo takes to reach full intensity.
+    private static let rampDuration: TimeInterval = 300
+
     private let glowLayers = (0..<4).map { _ in CAGradientLayer() }
+    /// Holds the build-up animation. It outlives per-cycle `show` calls, so a
+    /// rotation between applications does not restart the ramp.
+    private let rampLayer = CALayer()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
 
-        glowLayers.forEach { layer?.addSublayer($0) }
+        layer?.addSublayer(rampLayer)
+        glowLayers.forEach { rampLayer.addSublayer($0) }
         setColor(
             NSColor(calibratedRed: 0.18, green: 1, blue: 0.38, alpha: 1)
         )
@@ -49,6 +56,9 @@ final class HaloView: NSView {
     }
 
     func show(duration: TimeInterval) {
+        if rampLayer.animation(forKey: "ramp") == nil {
+            rampLayer.add(rampAnimation(), forKey: "ramp")
+        }
         glowLayers.forEach {
             $0.removeAllAnimations()
             $0.opacity = 0
@@ -72,6 +82,7 @@ final class HaloView: NSView {
     }
 
     func stop() {
+        rampLayer.removeAnimation(forKey: "ramp")
         glowLayers.forEach {
             $0.removeAllAnimations()
             $0.opacity = 0
@@ -79,6 +90,7 @@ final class HaloView: NSView {
     }
 
     private func updatePaths() {
+        rampLayer.frame = bounds
         let bloom = min(bounds.width, bounds.height) * Self.bloomFraction
         let gradientFrames = [
             CGRect(x: 0, y: 0, width: bounds.width, height: bloom),
@@ -110,6 +122,20 @@ final class HaloView: NSView {
         }
         animation.duration = duration
         animation.repeatCount = .infinity
+        animation.isRemovedOnCompletion = false
+        animation.calculationMode = .linear
+        return animation
+    }
+
+    private func rampAnimation() -> CAKeyframeAnimation {
+        let animation = CAKeyframeAnimation(keyPath: "opacity")
+        let values = HaloPulse.rampValues()
+        animation.values = values
+        animation.keyTimes = (0..<values.count).map {
+            NSNumber(value: Double($0) / Double(values.count - 1))
+        }
+        animation.duration = Self.rampDuration
+        animation.fillMode = .forwards
         animation.isRemovedOnCompletion = false
         animation.calculationMode = .linear
         return animation
