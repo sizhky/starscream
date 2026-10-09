@@ -2,7 +2,7 @@ import CodexHaloCore
 import Darwin
 import Foundation
 
-private func triggerHalo(bundleIdentifier: String) -> Bool {
+private func post(path: String) -> Bool {
     let descriptor = socket(AF_INET, SOCK_STREAM, 0)
     guard descriptor >= 0 else { return false }
     defer { Darwin.close(descriptor) }
@@ -28,11 +28,8 @@ private func triggerHalo(bundleIdentifier: String) -> Bool {
     }
     guard connected == 0 else { return false }
 
-    let encodedIdentifier = bundleIdentifier.addingPercentEncoding(
-        withAllowedCharacters: .urlQueryAllowed
-    ) ?? bundleIdentifier
     let request = Data(
-        "POST /halo?app=\(encodedIdentifier) HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        "POST \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             .utf8
     )
     request.withUnsafeBytes {
@@ -42,6 +39,26 @@ private func triggerHalo(bundleIdentifier: String) -> Bool {
     let count = recv(descriptor, &response, response.count, 0)
     return count > 0 && String(decoding: response.prefix(count), as: UTF8.self)
         .contains("204 No Content")
+}
+
+private func path(_ route: String, query: [(String, String?)]) -> String {
+    let pairs = query.compactMap { name, value in
+        value.map {
+            name + "=" + ($0.addingPercentEncoding(
+                withAllowedCharacters: HaloRequest.queryValueAllowed
+            ) ?? $0)
+        }
+    }
+    return pairs.isEmpty ? route : route + "?" + pairs.joined(separator: "&")
+}
+
+private func value(after flag: String, in arguments: [String]) -> String? {
+    guard let marker = arguments.firstIndex(of: flag),
+          arguments.indices.contains(marker + 1)
+    else {
+        return nil
+    }
+    return arguments[marker + 1]
 }
 
 private func runPreviousNotifier(arguments: [String]) {
@@ -92,13 +109,13 @@ if arguments.first == "--install-claude-config" {
         .appendingPathComponent(".claude/settings.json")
     do {
         let current = try Data(contentsOf: settingsURL)
-        let triggerPath = URL(fileURLWithPath: CommandLine.arguments[0])
-            .standardizedFileURL.path
-        let updated = try ClaudeHookInstaller.install(
-            in: current,
-            triggerPath: triggerPath,
-            bundleIdentifier: "com.anthropic.claudefordesktop"
-        )
+        let hookPath = URL(fileURLWithPath: CommandLine.arguments[0])
+            .standardizedFileURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Resources/claude-halo-hook.sh")
+            .path
+        let updated = try ClaudeHookInstaller.install(in: current, hookPath: hookPath)
         if updated != current {
             let backupURL = settingsURL.appendingPathExtension(
                 "codex-halo-backup"
@@ -118,13 +135,16 @@ if arguments.first == "--install-claude-config" {
     }
 }
 
-let applicationMarker = arguments.firstIndex(of: "--app")
-let requestedApplication = applicationMarker.flatMap { marker in
-    arguments.indices.contains(marker + 1) ? arguments[marker + 1] : nil
+if let source = value(after: "--dismiss", in: arguments) {
+    exit(post(path: path("/halo/dismiss", query: [("source", source)])) ? EXIT_SUCCESS : EXIT_FAILURE)
 }
+
+let requestedApplication = value(after: "--app", in: arguments)
 if requestedApplication != nil || CodexNotification.isTurnCompletion(arguments: arguments) {
-    _ = triggerHalo(
-        bundleIdentifier: requestedApplication ?? "com.openai.codex"
-    )
+    _ = post(path: path("/halo", query: [
+        ("app", requestedApplication ?? "com.openai.codex"),
+        ("source", value(after: "--source", in: arguments)),
+        ("label", value(after: "--label", in: arguments)),
+    ]))
 }
 runPreviousNotifier(arguments: arguments)

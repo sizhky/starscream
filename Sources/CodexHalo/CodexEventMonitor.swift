@@ -1,8 +1,9 @@
+import CodexHaloCore
 import Foundation
 
 @MainActor
 final class CodexEventMonitor {
-    var onCodexCompletion: (@MainActor @Sendable (String?) -> Void)?
+    var onEvent: (@MainActor @Sendable (HaloEvent) -> Void)?
     var onError: ((Error) -> Void)?
 
     private let sources: [CodexCompletionSource]
@@ -10,8 +11,8 @@ final class CodexEventMonitor {
     init(sources: [CodexCompletionSource]) {
         self.sources = sources
         for source in sources {
-            source.onCompletion = { [weak self] bundleIdentifier in
-                self?.onCodexCompletion?(bundleIdentifier)
+            source.onEvent = { [weak self] event in
+                self?.onEvent?(event)
             }
         }
     }

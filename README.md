@@ -22,7 +22,7 @@ The install command:
 3. installs it in `~/Applications`;
 4. backs up `~/.codex/config.toml`;
 5. chains the halo trigger before your current Codex notifier;
-6. adds the Claude completion hook and backs up `~/.claude/settings.json`;
+6. adds the Claude `Stop` and permission hooks and backs up `~/.claude/settings.json`;
 7. opens the app and registers it to start at login.
 
 Restart Codex after the first install so it reloads the `notify` command.
@@ -42,6 +42,21 @@ You can also trigger it directly:
 curl -X POST "http://127.0.0.1:19421/halo?app=com.openai.codex"
 open "codexhalo://show?app=com.anthropic.claudefordesktop"
 ```
+
+A halo can carry a `source` and a `label`. Halos with a source stay pending
+until a dismiss call for that source; interaction with the app clears only
+halos without a source.
+
+```bash
+curl -X POST "http://127.0.0.1:19421/halo?app=com.googlecode.iterm2&source=%2512&label=2%3A1.1%20api"
+curl -X POST "http://127.0.0.1:19421/halo/dismiss?source=%2512"
+```
+
+The Claude hook labels each halo with the tmux pane (`session:window.pane
+name`) and directory, and skips the halo when that pane is already in front.
+Add **iTerm** in Settings > Applications so its halos show. To clear a pane's
+halo when you focus that pane, add the `focus-events` and `--dismiss` hooks
+from `~/.tmux.conf` (see the Codex Halo block there).
 
 The HTTP server binds only to `127.0.0.1`, accepts only `POST /halo`, and does
 not read or store task text. macOS does not provide a public API for reading

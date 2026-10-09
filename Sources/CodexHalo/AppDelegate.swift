@@ -23,24 +23,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var durationItems: [NSMenuItem] = []
     private var shortcutItems: [NSMenuItem] = []
     private var applicationMenu = NSMenu()
-    private var pendingApplications = PendingApplications()
+    private var pendingHalos = PendingHalos()
     private var cycleWorkItem: DispatchWorkItem?
     private var notRunningWorkItems: [String: DispatchWorkItem] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         configureMenu()
-        eventMonitor.onCodexCompletion = { [weak self] bundleIdentifier in
-            self?.showHalo(for: bundleIdentifier)
+        eventMonitor.onEvent = { [weak self] event in
+            switch event {
+            case let .show(bundleIdentifier, source, label):
+                self?.showHalo(for: bundleIdentifier, source: source, label: label)
+            case let .dismiss(source):
+                self?.clearHalos { $0.source == source }
+            }
         }
         interactionMonitor.onInteraction = { [weak self] bundleIdentifier in
-            self?.clearHalo(for: bundleIdentifier)
+            self?.clearHalos { $0.bundleIdentifier == bundleIdentifier && $0.source == nil }
         }
         eventMonitor.onError = { [weak self] error in
             self?.statusItem.button?.toolTip = "Local trigger failed: \(error)"
         }
         shortcutMonitor.onTrigger = { [weak self] in
             self?.dismissCurrentHalo()
+        }
+        haloController.onDismiss = { [weak self] key in
+            self?.clearHalos { $0.key == key }
+        }
+        haloController.onGo = { [weak self] key in
+            guard let self,
+                  let halo = self.pendingHalos.halos.first(where: { $0.key == key })
+            else { return }
+            HaloJump.go(to: halo)
+            self.clearHalos { $0.key == key }
         }
         applyDismissShortcut()
         eventMonitor.start()
@@ -97,8 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func dismissCurrentHalo() {
-        guard let bundleIdentifier = pendingApplications.current else { return }
-        clearHalo(for: bundleIdentifier)
+        guard let key = pendingHalos.current?.key else { return }
+        clearHalos { $0.key == key }
     }
 
     @objc private func toggleLogin() {
@@ -173,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferences.applications = preferences.applications.map {
             $0.bundleIdentifier == bundleIdentifier ? $0.withColor(color) : $0
         }
-        if pendingApplications.current == bundleIdentifier {
+        if pendingHalos.current?.bundleIdentifier == bundleIdentifier {
             showCurrentApplication()
         }
         rebuildApplicationMenu()
@@ -181,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func removeApplication(_ sender: NSMenuItem) {
         guard let bundleIdentifier = sender.representedObject as? String else { return }
-        clearHalo(for: bundleIdentifier)
+        clearHalos { $0.bundleIdentifier == bundleIdentifier }
         preferences.applications.removeAll {
             $0.bundleIdentifier == bundleIdentifier
         }
@@ -221,7 +236,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildApplicationMenu()
     }
 
-    private func showHalo(for requestedBundleIdentifier: String?) {
+    private func showHalo(
+        for requestedBundleIdentifier: String?,
+        source: String? = nil,
+        label: String? = nil
+    ) {
         guard preferences.enabled,
               let bundleIdentifier = requestedBundleIdentifier
                 ?? preferences.applications.first?.bundleIdentifier,
@@ -229,18 +248,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else {
             return
         }
-        pendingApplications.add(bundleIdentifier)
-        let pendingAfterShow = pendingApplications.bundleIdentifiers.joined(
-            separator: ","
+        pendingHalos.add(
+            PendingHalo(bundleIdentifier: bundleIdentifier, source: source, label: label)
         )
-        logger.debug(
-            "show \(bundleIdentifier, privacy: .public); pending \(pendingAfterShow, privacy: .public)"
-        )
+        logger.debug("show \(source ?? bundleIdentifier, privacy: .public); pending \(self.pendingKeys, privacy: .public)")
         if !interactionMonitor.isApplicationRunning(bundleIdentifier) {
             notRunningWorkItems[bundleIdentifier]?.cancel()
             let item = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.clearHalo(for: bundleIdentifier)
+                    self?.clearHalos { $0.bundleIdentifier == bundleIdentifier }
                 }
             }
             notRunningWorkItems[bundleIdentifier] = item
@@ -250,18 +266,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showCurrentApplication()
     }
 
-    private func clearHalo(for bundleIdentifier: String) {
-        notRunningWorkItems[bundleIdentifier]?.cancel()
-        notRunningWorkItems[bundleIdentifier] = nil
-        guard pendingApplications.remove(bundleIdentifier) else { return }
-        let pendingAfterClear = pendingApplications.bundleIdentifiers.joined(
-            separator: ","
-        )
-        logger.debug(
-            "clear \(bundleIdentifier, privacy: .public); pending \(pendingAfterClear, privacy: .public)"
-        )
+    private var pendingKeys: String {
+        pendingHalos.halos.map(\.key).joined(separator: ",")
+    }
+
+    private func clearHalos(where shouldClear: (PendingHalo) -> Bool) {
+        guard pendingHalos.removeAll(where: shouldClear) else { return }
+        logger.debug("clear; pending \(self.pendingKeys, privacy: .public)")
+        let pendingApplications = Set(pendingHalos.halos.map(\.bundleIdentifier))
+        for (bundleIdentifier, item) in notRunningWorkItems
+        where !pendingApplications.contains(bundleIdentifier) {
+            item.cancel()
+            notRunningWorkItems[bundleIdentifier] = nil
+        }
         refreshInteractionMonitor()
-        if pendingApplications.isEmpty {
+        if pendingHalos.isEmpty {
             cycleWorkItem?.cancel()
             cycleWorkItem = nil
             haloController.hideHalo()
@@ -275,15 +294,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         cycleWorkItem = nil
         notRunningWorkItems.values.forEach { $0.cancel() }
         notRunningWorkItems = [:]
-        pendingApplications = PendingApplications()
+        pendingHalos = PendingHalos()
         interactionMonitor.stop()
         haloController.hideHalo()
     }
 
     private func showCurrentApplication() {
-        guard let bundleIdentifier = pendingApplications.current,
+        guard let halo = pendingHalos.current,
               let application = preferences.application(
-                bundleIdentifier: bundleIdentifier
+                bundleIdentifier: halo.bundleIdentifier
               )
         else {
             return
@@ -292,11 +311,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             duration: preferences.duration,
             color: application.color
         )
+        haloController.showCards(
+            pendingHalos.halos.compactMap { pending in
+                preferences.application(bundleIdentifier: pending.bundleIdentifier).map {
+                    HaloCard(key: pending.key, label: pending.label ?? $0.name, color: $0.color)
+                }
+            },
+            currentKey: halo.key
+        )
         cycleWorkItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, !self.pendingApplications.isEmpty else { return }
-                self.pendingApplications.advance()
+                guard let self, !self.pendingHalos.isEmpty else { return }
+                self.pendingHalos.advance()
                 self.showCurrentApplication()
             }
         }
@@ -308,9 +335,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshInteractionMonitor() {
-        let running = Set(pendingApplications.bundleIdentifiers.filter {
-            interactionMonitor.isApplicationRunning($0)
-        })
+        // Only halos without a source clear on application interaction.
+        let running = Set(pendingHalos.halos.filter {
+            $0.source == nil && interactionMonitor.isApplicationRunning($0.bundleIdentifier)
+        }.map(\.bundleIdentifier))
         interactionMonitor.start(bundleIdentifiers: running)
     }
 

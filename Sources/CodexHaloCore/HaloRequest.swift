@@ -1,21 +1,39 @@
 import Foundation
 
-public enum HaloRequest {
-    public static func accepts(_ data: Data) -> Bool {
-        guard let parts = requestLineParts(data), parts.count == 3 else { return false }
-        let versionAccepted = parts[2] == "HTTP/1.1" || parts[2] == "HTTP/1.0"
-        return parts[0] == "POST"
-            && URLComponents(string: "http://localhost\(parts[1])")?.path == "/halo"
-            && versionAccepted
-    }
+/// A request that reached the local trigger.
+/// `show` adds a halo; `dismiss` clears the halo of one source.
+public enum HaloEvent: Equatable, Sendable {
+    case show(bundleIdentifier: String?, source: String?, label: String?)
+    case dismiss(source: String)
+}
 
-    public static func applicationBundleIdentifier(_ data: Data) -> String? {
+public enum HaloRequest {
+    /// Reads `POST /halo?app=&source=&label=` and `POST /halo/dismiss?source=`.
+    /// Returns nil for every other request.
+    public static func event(_ data: Data) -> HaloEvent? {
         guard let parts = requestLineParts(data), parts.count == 3,
+              parts[0] == "POST",
+              parts[2] == "HTTP/1.1" || parts[2] == "HTTP/1.0",
               let components = URLComponents(string: "http://localhost\(parts[1])")
         else {
             return nil
         }
-        return components.queryItems?.first(where: { $0.name == "app" })?.value
+        let items = components.queryItems ?? []
+        func value(_ name: String) -> String? {
+            items.first(where: { $0.name == name })?.value.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        switch components.path {
+        case "/halo":
+            return .show(
+                bundleIdentifier: value("app"),
+                source: value("source"),
+                label: value("label")
+            )
+        case "/halo/dismiss":
+            return value("source").map { .dismiss(source: $0) }
+        default:
+            return nil
+        }
     }
 
     public static func response(accepted: Bool) -> Data {
@@ -25,6 +43,12 @@ public enum HaloRequest {
                 .utf8
         )
     }
+
+    /// Characters that pass unescaped in one query value.
+    /// `urlQueryAllowed` keeps `&`, `=` and `+`, which split or change a value.
+    public static let queryValueAllowed = CharacterSet(
+        charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"
+    )
 
     private static func requestLineParts(_ data: Data) -> [Substring]? {
         guard let request = String(data: data, encoding: .utf8),

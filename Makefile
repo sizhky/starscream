@@ -18,6 +18,8 @@ package: build
 	cp Resources/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
 	cp .build/release/CodexHalo "$(APP_BUNDLE)/Contents/MacOS/"
 	cp .build/release/CodexHaloTrigger "$(APP_BUNDLE)/Contents/MacOS/"
+	mkdir -p "$(APP_BUNDLE)/Contents/Resources"
+	install -m 755 Resources/claude-halo-hook.sh "$(APP_BUNDLE)/Contents/Resources/"
 	codesign --force --deep --sign - -r='designated => identifier "com.yeshwanth.CodexHalo"' "$(APP_BUNDLE)"
 
 release: test package

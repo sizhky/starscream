@@ -29,6 +29,8 @@
   <true/>
   <key>NSAccessibilityUsageDescription</key>
   <string>Codex Halo stops pulsing when you interact with Codex.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Codex Halo selects the iTerm window of a finished Claude session when you press Go.</string>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>CFBundleURLTypes</key>

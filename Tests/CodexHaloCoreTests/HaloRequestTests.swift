@@ -4,23 +4,37 @@ import Testing
 
 @Test func acceptsLocalHaloPost() {
     let data = Data("POST /halo HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".utf8)
-    #expect(HaloRequest.accepts(data))
+    #expect(HaloRequest.event(data) == .show(bundleIdentifier: nil, source: nil, label: nil))
 }
 
 @Test func readsApplicationBundleIdentifier() {
     let data = Data(
         "POST /halo?app=com.anthropic.claudefordesktop HTTP/1.1\r\n\r\n".utf8
     )
-    #expect(HaloRequest.accepts(data))
     #expect(
-        HaloRequest.applicationBundleIdentifier(data)
-            == "com.anthropic.claudefordesktop"
+        HaloRequest.event(data)
+            == .show(bundleIdentifier: "com.anthropic.claudefordesktop", source: nil, label: nil)
     )
 }
 
+@Test func readsSourceAndEncodedLabel() {
+    let label = "2:1.1 a&b=c · ~/Code"
+    let encoded = label.addingPercentEncoding(
+        withAllowedCharacters: HaloRequest.queryValueAllowed
+    )!
+    let data = Data("POST /halo?app=iterm&source=%2512&label=\(encoded) HTTP/1.1\r\n\r\n".utf8)
+    #expect(HaloRequest.event(data) == .show(bundleIdentifier: "iterm", source: "%12", label: label))
+}
+
+@Test func readsDismissSource() {
+    let data = Data("POST /halo/dismiss?source=%2512 HTTP/1.1\r\n\r\n".utf8)
+    #expect(HaloRequest.event(data) == .dismiss(source: "%12"))
+    #expect(HaloRequest.event(Data("POST /halo/dismiss HTTP/1.1\r\n\r\n".utf8)) == nil)
+}
+
 @Test func rejectsOtherRoutesAndMethods() {
-    #expect(!HaloRequest.accepts(Data("GET /halo HTTP/1.1\r\n\r\n".utf8)))
-    #expect(!HaloRequest.accepts(Data("POST /other HTTP/1.1\r\n\r\n".utf8)))
+    #expect(HaloRequest.event(Data("GET /halo HTTP/1.1\r\n\r\n".utf8)) == nil)
+    #expect(HaloRequest.event(Data("POST /other HTTP/1.1\r\n\r\n".utf8)) == nil)
 }
 
 @Test func producesExpectedStatus() {

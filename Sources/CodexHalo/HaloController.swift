@@ -4,6 +4,8 @@ import AppKit
 final class HaloController {
     private var windows: [CGDirectDisplayID: HaloWindow] = [:]
     private var screenObserver: NSObjectProtocol?
+    var onGo: ((String) -> Void)?
+    var onDismiss: ((String) -> Void)?
 
     init() {
         screenObserver = NotificationCenter.default.addObserver(
@@ -21,6 +23,13 @@ final class HaloController {
     func showHalo(duration: TimeInterval, color: NSColor) {
         reconcileScreens()
         windows.values.forEach { $0.show(duration: duration, color: color) }
+    }
+
+    func showCards(_ cards: [HaloCard], currentKey: String?) {
+        for window in windows.values {
+            guard let screen = window.screen else { continue }
+            window.cardPanel.show(cards: cards, currentKey: currentKey, on: screen)
+        }
     }
 
     func hideHalo() {
@@ -41,7 +50,10 @@ final class HaloController {
             if let window = windows[id] {
                 window.setFrame(screen.frame, display: true)
             } else {
-                windows[id] = HaloWindow(screen: screen)
+                let window = HaloWindow(screen: screen)
+                window.cardPanel.onGo = { [weak self] key in self?.onGo?(key) }
+                window.cardPanel.onDismiss = { [weak self] key in self?.onDismiss?(key) }
+                windows[id] = window
             }
         }
     }

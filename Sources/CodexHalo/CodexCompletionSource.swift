@@ -1,7 +1,8 @@
+import CodexHaloCore
 import Foundation
 
 protocol CodexCompletionSource: AnyObject {
-    var onCompletion: (@MainActor @Sendable (String?) -> Void)? { get set }
+    var onEvent: (@MainActor @Sendable (HaloEvent) -> Void)? { get set }
     func start() throws
     func stop()
 }

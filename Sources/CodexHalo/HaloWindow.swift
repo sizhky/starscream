@@ -1,6 +1,8 @@
 import AppKit
 
 final class HaloWindow: NSWindow {
+    let cardPanel = HaloCardPanel()
+
     init(screen: NSScreen) {
         super.init(
             contentRect: screen.frame,
@@ -36,6 +38,12 @@ final class HaloWindow: NSWindow {
 
     func hide() {
         (contentView as? HaloView)?.stop()
+        cardPanel.orderOut(nil)
         orderOut(nil)
+    }
+
+    override func close() {
+        cardPanel.close()
+        super.close()
     }
 }
