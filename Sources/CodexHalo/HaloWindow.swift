@@ -30,6 +30,7 @@ final class HaloWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 
     func show(duration: TimeInterval, color: NSColor) {
+        rejoinAllSpaces()
         setFrame(screen?.frame ?? frame, display: true)
         orderFrontRegardless()
         (contentView as? HaloView)?.setColor(color)
@@ -40,6 +41,17 @@ final class HaloWindow: NSWindow {
         (contentView as? HaloView)?.stop()
         cardPanel.orderOut(nil)
         orderOut(nil)
+    }
+
+    /// Sets the collection behavior again so the window server puts the
+    /// window back on every desktop, then shows the visible windows here.
+    func rejoinAllSpaces() {
+        for window in [self, cardPanel] as [NSWindow] {
+            let behavior = window.collectionBehavior
+            window.collectionBehavior = []
+            window.collectionBehavior = behavior
+            if window.isVisible { window.orderFrontRegardless() }
+        }
     }
 
     override func close() {

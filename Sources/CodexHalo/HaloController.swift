@@ -4,6 +4,7 @@ import AppKit
 final class HaloController {
     private var windows: [CGDirectDisplayID: HaloWindow] = [:]
     private var screenObserver: NSObjectProtocol?
+    private var spaceObserver: NSObjectProtocol?
     var onGo: ((String) -> Void)?
     var onDismiss: ((String) -> Void)?
 
@@ -15,6 +16,17 @@ final class HaloController {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.reconcileScreens()
+            }
+        }
+        // The windows can drop off other desktops while the app runs; the
+        // trigger is not known. Re-register them on each desktop change.
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.windows.values.forEach { $0.rejoinAllSpaces() }
             }
         }
         reconcileScreens()
