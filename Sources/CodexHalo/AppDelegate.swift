@@ -251,6 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingHalos.add(
             PendingHalo(bundleIdentifier: bundleIdentifier, source: source, label: label)
         )
+        // Glass is the sound the old terminal-notifier hooks used.
+        NSSound(named: "Glass")?.play()
         logger.debug("show \(source ?? bundleIdentifier, privacy: .public); pending \(self.pendingKeys, privacy: .public)")
         if !interactionMonitor.isApplicationRunning(bundleIdentifier) {
             notRunningWorkItems[bundleIdentifier]?.cancel()
