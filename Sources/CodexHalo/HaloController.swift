@@ -7,6 +7,7 @@ final class HaloController {
     private var spaceObserver: NSObjectProtocol?
     var onGo: ((String) -> Void)?
     var onDismiss: ((String) -> Void)?
+    var onSnooze: ((String) -> Void)?
 
     init() {
         screenObserver = NotificationCenter.default.addObserver(
@@ -65,6 +66,7 @@ final class HaloController {
                 let window = HaloWindow(screen: screen)
                 window.cardPanel.onGo = { [weak self] key in self?.onGo?(key) }
                 window.cardPanel.onDismiss = { [weak self] key in self?.onDismiss?(key) }
+                window.cardPanel.onSnooze = { [weak self] key in self?.onSnooze?(key) }
                 windows[id] = window
             }
         }

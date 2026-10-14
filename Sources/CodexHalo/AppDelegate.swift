@@ -26,6 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingHalos = PendingHalos()
     private var cycleWorkItem: DispatchWorkItem?
     private var notRunningWorkItems: [String: DispatchWorkItem] = [:]
+    private var snoozeWorkItems: [String: DispatchWorkItem] = [:]
+    /// Snooze presses per halo key since its last Go or Dismiss.
+    private var snoozeCounts: [String: Int] = [:]
+    private static let snoozeMinutes = [2, 4, 8, 10]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -35,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case let .show(bundleIdentifier, source, label):
                 self?.showHalo(for: bundleIdentifier, source: source, label: label)
             case let .dismiss(source):
+                self?.endSnooze(key: source)
                 self?.clearHalos { $0.source == source }
             }
         }
@@ -48,13 +53,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.dismissCurrentHalo()
         }
         haloController.onDismiss = { [weak self] key in
+            self?.endSnooze(key: key)
             self?.clearHalos { $0.key == key }
+        }
+        haloController.onSnooze = { [weak self] key in
+            self?.snoozeHalo(key: key)
         }
         haloController.onGo = { [weak self] key in
             guard let self,
                   let halo = self.pendingHalos.halos.first(where: { $0.key == key })
             else { return }
             HaloJump.go(to: halo)
+            self.endSnooze(key: key)
             self.clearHalos { $0.key == key }
         }
         applyDismissShortcut()
@@ -111,8 +121,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "Another application holds \(shortcut?.title ?? "") — pick a different shortcut"
     }
 
+    /// Next snooze length for the key: 2, 4, 8, then 10 minutes on each later press.
+    private func nextSnoozeMinutes(key: String) -> Int {
+        Self.snoozeMinutes[min(snoozeCounts[key, default: 0], Self.snoozeMinutes.count - 1)]
+    }
+
+    /// Hides the halo and shows it again after the next snooze length.
+    /// A new show cancels the timer; Go, Dismiss, or a dismiss event also resets the length.
+    private func snoozeHalo(key: String) {
+        guard let halo = pendingHalos.halos.first(where: { $0.key == key }) else { return }
+        let minutes = nextSnoozeMinutes(key: key)
+        snoozeCounts[key, default: 0] += 1
+        clearHalos { $0.key == key }
+        cancelSnooze(key: key)
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.snoozeWorkItems[key] = nil
+                self?.showHalo(for: halo.bundleIdentifier, source: halo.source, label: halo.label)
+            }
+        }
+        snoozeWorkItems[key] = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(minutes * 60), execute: item)
+    }
+
+    private func cancelSnooze(key: String) {
+        snoozeWorkItems.removeValue(forKey: key)?.cancel()
+    }
+
+    private func endSnooze(key: String) {
+        cancelSnooze(key: key)
+        snoozeCounts[key] = nil
+    }
+
     private func dismissCurrentHalo() {
         guard let key = pendingHalos.current?.key else { return }
+        endSnooze(key: key)
         clearHalos { $0.key == key }
     }
 
@@ -248,9 +291,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else {
             return
         }
-        pendingHalos.add(
-            PendingHalo(bundleIdentifier: bundleIdentifier, source: source, label: label)
-        )
+        let halo = PendingHalo(bundleIdentifier: bundleIdentifier, source: source, label: label)
+        cancelSnooze(key: halo.key)
+        pendingHalos.add(halo)
         // Glass is the sound the old terminal-notifier hooks used.
         NSSound(named: "Glass")?.play()
         logger.debug("show \(source ?? bundleIdentifier, privacy: .public); pending \(self.pendingKeys, privacy: .public)")
@@ -296,6 +339,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         cycleWorkItem = nil
         notRunningWorkItems.values.forEach { $0.cancel() }
         notRunningWorkItems = [:]
+        snoozeWorkItems.values.forEach { $0.cancel() }
+        snoozeWorkItems = [:]
+        snoozeCounts = [:]
         pendingHalos = PendingHalos()
         interactionMonitor.stop()
         haloController.hideHalo()
@@ -316,7 +362,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         haloController.showCards(
             pendingHalos.halos.compactMap { pending in
                 preferences.application(bundleIdentifier: pending.bundleIdentifier).map {
-                    HaloCard(key: pending.key, label: pending.label ?? $0.name, color: $0.color)
+                    HaloCard(
+                        key: pending.key,
+                        label: pending.label ?? $0.name,
+                        color: $0.color,
+                        snoozeMinutes: nextSnoozeMinutes(key: pending.key)
+                    )
                 }
             },
             currentKey: halo.key

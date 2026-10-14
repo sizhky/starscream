@@ -4,6 +4,7 @@ struct HaloCard {
     let key: String
     let label: String
     let color: NSColor
+    let snoozeMinutes: Int
 }
 
 /// Pending halos as cards at the top centre of a screen.
@@ -14,6 +15,7 @@ struct HaloCard {
 final class HaloCardPanel: NSPanel {
     var onGo: ((String) -> Void)?
     var onDismiss: ((String) -> Void)?
+    var onSnooze: ((String) -> Void)?
 
     /// Distance from the top edge; clears the menu bar and the tmux status line.
     private static let topInset: CGFloat = 64
@@ -72,11 +74,12 @@ final class HaloCardPanel: NSPanel {
                 let view = HaloCardView()
                 view.onGo = { [weak self] in self?.onGo?(card.key) }
                 view.onDismiss = { [weak self] in self?.onDismiss?(card.key) }
+                view.onSnooze = { [weak self] in self?.onSnooze?(card.key) }
                 container.addSubview(view)
                 views[card.key] = view
                 return view
             }()
-            view.update(label: card.label, color: card.color)
+            view.update(label: card.label, color: card.color, snoozeMinutes: card.snoozeMinutes)
         }
         let maximum = screen.frame.width - 80
         cardWidth = min(maximum, order.compactMap { views[$0]?.fittingWidth }.max() ?? 0)
@@ -161,9 +164,11 @@ private final class FlippedView: NSView {
 private final class HaloCardView: NSView {
     var onGo: (() -> Void)?
     var onDismiss: (() -> Void)?
+    var onSnooze: (() -> Void)?
 
     private let label = NSTextField(labelWithString: "")
     private let stack = NSStackView()
+    private let snooze = NSButton(title: "Snooze", target: nil, action: nil)
 
     var showsContent = true {
         didSet { stack.isHidden = !showsContent }
@@ -188,10 +193,12 @@ private final class HaloCardView: NSView {
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.setContentHuggingPriority(.defaultLow, for: .horizontal)
         let go = NSButton(title: "Go", target: self, action: #selector(goPressed))
+        snooze.target = self
+        snooze.action = #selector(snoozePressed)
         let dismiss = NSButton(title: "Dismiss", target: self, action: #selector(dismissPressed))
         // Gravity areas keep the buttons at the right edge on a wide card.
         stack.setViews([label], in: .leading)
-        stack.setViews([go, dismiss], in: .trailing)
+        stack.setViews([go, snooze, dismiss], in: .trailing)
         stack.spacing = 10
         stack.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 8, right: 10)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -208,11 +215,13 @@ private final class HaloCardView: NSView {
         fatalError("init(coder:) is unavailable")
     }
 
-    func update(label text: String, color: NSColor) {
+    func update(label text: String, color: NSColor, snoozeMinutes: Int) {
         label.stringValue = text
+        snooze.title = "Snooze \(snoozeMinutes)m"
         layer?.borderColor = color.cgColor
     }
 
     @objc private func goPressed() { onGo?() }
+    @objc private func snoozePressed() { onSnooze?() }
     @objc private func dismissPressed() { onDismiss?() }
 }
