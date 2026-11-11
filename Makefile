@@ -1,6 +1,6 @@
 APP_NAME := Codex Halo
 APP_BUNDLE := build/$(APP_NAME).app
-INSTALL_BUNDLE := $(HOME)/Applications/$(APP_NAME).app
+INSTALL_BUNDLE := /Applications/$(APP_NAME).app
 VERSION := 1.2.0
 RELEASE_ARCHIVE := release/Codex-Halo-$(VERSION).zip
 
@@ -29,7 +29,7 @@ release: test package
 	shasum -a 256 "$(RELEASE_ARCHIVE)" > "$(RELEASE_ARCHIVE).sha256"
 
 install: test package
-	mkdir -p "$(HOME)/Applications"
+	mkdir -p /Applications
 	rm -rf "$(INSTALL_BUNDLE)"
 	ditto "$(APP_BUNDLE)" "$(INSTALL_BUNDLE)"
 	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-config

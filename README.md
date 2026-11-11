@@ -19,7 +19,7 @@ The install command:
 
 1. runs the tests;
 2. builds and signs `Codex Halo.app`;
-3. installs it in `~/Applications`;
+3. installs it in `/Applications`, where the macOS 27 menu bar allow list applies;
 4. backs up `~/.codex/config.toml`;
 5. chains the halo trigger before your current Codex notifier;
 6. adds the Claude `Stop` and permission hooks and backs up `~/.claude/settings.json`;
