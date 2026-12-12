@@ -3,12 +3,12 @@ import Foundation
 /// A request that reached the local trigger.
 /// `show` adds a halo; `dismiss` clears the halo of one source.
 public enum HaloEvent: Equatable, Sendable {
-    case show(bundleIdentifier: String?, source: String?, label: String?)
+    case show(bundleIdentifier: String?, source: String?, label: String?, kind: HaloEventKind = .completed)
     case dismiss(source: String)
 }
 
 public enum HaloRequest {
-    /// Reads `POST /halo?app=&source=&label=` and `POST /halo/dismiss?source=`.
+    /// Reads `POST /halo?app=&source=&label=&event=` and `POST /halo/dismiss?source=`.
     /// Returns nil for every other request.
     public static func event(_ data: Data) -> HaloEvent? {
         guard let parts = requestLineParts(data), parts.count == 3,
@@ -27,7 +27,8 @@ public enum HaloRequest {
             return .show(
                 bundleIdentifier: value("app"),
                 source: value("source"),
-                label: value("label")
+                label: value("label"),
+                kind: HaloEventKind(query: value("event"))
             )
         case "/halo/dismiss":
             return value("source").map { .dismiss(source: $0) }

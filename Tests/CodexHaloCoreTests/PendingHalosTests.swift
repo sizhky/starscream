@@ -51,3 +51,21 @@ import Testing
     pending.removeAll { $0.key == "c" }
     #expect(pending.current?.key == "b")
 }
+
+@Test func urgentHaloJumpsAheadOfCompletionsAndBecomesCurrent() {
+    var pending = PendingHalos()
+    pending.add(PendingHalo(bundleIdentifier: "a"))
+    pending.add(PendingHalo(bundleIdentifier: "b", kind: .failed))
+    pending.add(PendingHalo(bundleIdentifier: "c", kind: .inputNeeded))
+    #expect(pending.halos.map(\.key) == ["b", "c", "a"])
+    #expect(pending.current?.key == "c")
+}
+
+@Test func duplicateEventIsNotNewButStateChangeIs() {
+    var pending = PendingHalos()
+    let first = pending.add(PendingHalo(bundleIdentifier: "a", label: "x"))
+    let duplicate = pending.add(PendingHalo(bundleIdentifier: "a", label: "x"))
+    let changed = pending.add(PendingHalo(bundleIdentifier: "a", label: "x", kind: .failed))
+    #expect(first && !duplicate && changed)
+    #expect(pending.current?.kind == .failed)
+}

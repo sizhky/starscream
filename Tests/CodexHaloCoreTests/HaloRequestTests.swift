@@ -43,3 +43,8 @@ import Testing
     #expect(accepted.contains("204 No Content"))
     #expect(rejected.contains("404 Not Found"))
 }
+
+@Test func readsEventKind() {
+    let data = Data("POST /halo?app=a&event=failed HTTP/1.1\r\n\r\n".utf8)
+    #expect(HaloRequest.event(data) == .show(bundleIdentifier: "a", source: nil, label: nil, kind: .failed))
+}

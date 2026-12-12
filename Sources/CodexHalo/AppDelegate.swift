@@ -30,14 +30,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Snooze presses per halo key since its last Go or Dismiss.
     private var snoozeCounts: [String: Int] = [:]
     private static let snoozeMinutes = [2, 4, 8, 10]
+    /// Halos that wait for unlock or a typing pause, by key.
+    private var deferredHalos: [String: PendingHalo] = [:]
+    private var deferredWorkItem: DispatchWorkItem?
+    private var reminderWorkItems: [String: DispatchWorkItem] = [:]
+    private var mutedUntil: [String: Date] = [:]
+    private var lastCompletionSound = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         configureMenu()
         eventMonitor.onEvent = { [weak self] event in
             switch event {
-            case let .show(bundleIdentifier, source, label):
-                self?.showHalo(for: bundleIdentifier, source: source, label: label)
+            case let .show(bundleIdentifier, source, label, kind):
+                self?.showHalo(for: bundleIdentifier, source: source, label: label, kind: kind)
             case let .dismiss(source):
                 self?.endSnooze(key: source)
                 self?.clearHalos { $0.source == source }
@@ -137,7 +143,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 self?.snoozeWorkItems[key] = nil
-                self?.showHalo(for: halo.bundleIdentifier, source: halo.source, label: halo.label)
+                self?.showHalo(
+                    for: halo.bundleIdentifier, source: halo.source, label: halo.label, kind: halo.kind
+                )
             }
         }
         snoozeWorkItems[key] = item
@@ -237,6 +245,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildApplicationMenu()
     }
 
+    /// Muted halos still show their cards, without sound, so no work is lost.
+    @objc private func toggleMute(_ sender: NSMenuItem) {
+        guard let bundleIdentifier = sender.representedObject as? String else { return }
+        let muted = mutedUntil[bundleIdentifier].map { $0 > Date() } ?? false
+        mutedUntil[bundleIdentifier] = muted ? nil : Date().addingTimeInterval(3600)
+        rebuildApplicationMenu()
+    }
+
     @objc private func removeApplication(_ sender: NSMenuItem) {
         guard let bundleIdentifier = sender.representedObject as? String else { return }
         clearHalos { $0.bundleIdentifier == bundleIdentifier }
@@ -282,7 +298,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showHalo(
         for requestedBundleIdentifier: String?,
         source: String? = nil,
-        label: String? = nil
+        label: String? = nil,
+        kind: HaloEventKind = .completed
     ) {
         guard preferences.enabled,
               let bundleIdentifier = requestedBundleIdentifier
@@ -291,12 +308,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else {
             return
         }
-        let halo = PendingHalo(bundleIdentifier: bundleIdentifier, source: source, label: label)
+        let halo = PendingHalo(
+            bundleIdentifier: bundleIdentifier, source: source, label: label, kind: kind
+        )
+        deferredHalos[halo.key] = nil
+        var activity = activity(for: bundleIdentifier)
+        // The hook already checks the focused tmux pane; the app being frontmost says nothing about it.
+        if source != nil { activity.targetFrontmost = false }
+        switch HaloAttention.decide(kind, activity) {
+        case .drop:
+            logger.debug("drop \(kind.rawValue, privacy: .public) \(halo.key, privacy: .public)")
+        case .deferred:
+            deferredHalos[halo.key] = halo
+            scheduleDeferredCheck()
+        case let .show(sound):
+            present(halo, sound: sound)
+        }
+    }
+
+    private func activity(for bundleIdentifier: String) -> HaloActivity {
+        var activity = HaloActivityProbe.activity(target: bundleIdentifier)
+        activity.muted = mutedUntil[bundleIdentifier].map { $0 > Date() } ?? false
+        activity.secondsSinceCompletionSound = Date().timeIntervalSince(lastCompletionSound)
+        return activity
+    }
+
+    /// Offers each deferred halo to the policy again every three seconds.
+    private func scheduleDeferredCheck() {
+        guard deferredWorkItem == nil, !deferredHalos.isEmpty else { return }
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.deferredWorkItem = nil
+                for halo in self.deferredHalos.values {
+                    self.showHalo(
+                        for: halo.bundleIdentifier, source: halo.source, label: halo.label, kind: halo.kind
+                    )
+                }
+                self.scheduleDeferredCheck()
+            }
+        }
+        deferredWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: item)
+    }
+
+    private func present(_ halo: PendingHalo, sound: Bool) {
+        let bundleIdentifier = halo.bundleIdentifier
         cancelSnooze(key: halo.key)
-        pendingHalos.add(halo)
-        // Glass is the sound the old terminal-notifier hooks used.
-        NSSound(named: "Glass")?.play()
-        logger.debug("show \(source ?? bundleIdentifier, privacy: .public); pending \(self.pendingKeys, privacy: .public)")
+        // A duplicate of a pending halo makes no new interruption.
+        guard pendingHalos.add(halo) else { return }
+        if sound {
+            // Glass is the sound the old terminal-notifier hooks used.
+            NSSound(named: "Glass")?.play()
+            if !halo.kind.isUrgent { lastCompletionSound = Date() }
+        }
+        scheduleReminder(for: halo)
+        logger.debug("show \(halo.key, privacy: .public); pending \(self.pendingKeys, privacy: .public)")
         if !interactionMonitor.isApplicationRunning(bundleIdentifier) {
             notRunningWorkItems[bundleIdentifier]?.cancel()
             let item = DispatchWorkItem { [weak self] in
@@ -311,6 +378,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showCurrentApplication()
     }
 
+    /// Replays the sound for an urgent halo every five minutes while it waits.
+    private func scheduleReminder(for halo: PendingHalo) {
+        reminderWorkItems.removeValue(forKey: halo.key)?.cancel()
+        guard halo.kind.isUrgent else { return }
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self,
+                      let pending = self.pendingHalos.halos.first(where: { $0.key == halo.key }),
+                      pending.kind.isUrgent
+                else { return }
+                let activity = self.activity(for: pending.bundleIdentifier)
+                if HaloAttention.decide(pending.kind, activity) == .show(sound: true) {
+                    NSSound(named: "Glass")?.play()
+                }
+                self.scheduleReminder(for: pending)
+            }
+        }
+        reminderWorkItems[halo.key] = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + HaloAttention.blockerReminder, execute: item)
+    }
+
     private var pendingKeys: String {
         pendingHalos.halos.map(\.key).joined(separator: ",")
     }
@@ -318,6 +406,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func clearHalos(where shouldClear: (PendingHalo) -> Bool) {
         guard pendingHalos.removeAll(where: shouldClear) else { return }
         logger.debug("clear; pending \(self.pendingKeys, privacy: .public)")
+        let pendingKeys = Set(pendingHalos.halos.map(\.key))
+        for key in reminderWorkItems.keys where !pendingKeys.contains(key) {
+            reminderWorkItems.removeValue(forKey: key)?.cancel()
+        }
         let pendingApplications = Set(pendingHalos.halos.map(\.bundleIdentifier))
         for (bundleIdentifier, item) in notRunningWorkItems
         where !pendingApplications.contains(bundleIdentifier) {
@@ -342,6 +434,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         snoozeWorkItems.values.forEach { $0.cancel() }
         snoozeWorkItems = [:]
         snoozeCounts = [:]
+        reminderWorkItems.values.forEach { $0.cancel() }
+        reminderWorkItems = [:]
+        deferredWorkItem?.cancel()
+        deferredWorkItem = nil
+        deferredHalos = [:]
         pendingHalos = PendingHalos()
         interactionMonitor.stop()
         haloController.hideHalo()
@@ -364,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 preferences.application(bundleIdentifier: pending.bundleIdentifier).map {
                     HaloCard(
                         key: pending.key,
-                        label: pending.label ?? $0.name,
+                        label: pending.kind.mark + " " + (pending.label ?? $0.name),
                         color: $0.color,
                         snoozeMinutes: nextSnoozeMinutes(key: pending.key)
                     )
@@ -528,6 +625,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let colorItem = NSMenuItem(title: "Choose Color", action: nil, keyEquivalent: "")
             colorItem.submenu = colorMenu
             submenu.addItem(colorItem)
+            let muted = mutedUntil[application.bundleIdentifier].map { $0 > Date() } ?? false
+            let muteItem = submenu.addItem(
+                withTitle: muted ? "Unmute" : "Mute for 1 Hour",
+                action: #selector(toggleMute(_:)),
+                keyEquivalent: ""
+            )
+            muteItem.representedObject = application.bundleIdentifier
             submenu.addItem(.separator())
             let removeItem = submenu.addItem(
                 withTitle: "Disable",

@@ -5,11 +5,18 @@ public struct PendingHalo: Equatable, Sendable {
     public let bundleIdentifier: String
     public let source: String?
     public var label: String?
+    public var kind: HaloEventKind
 
-    public init(bundleIdentifier: String, source: String? = nil, label: String? = nil) {
+    public init(
+        bundleIdentifier: String,
+        source: String? = nil,
+        label: String? = nil,
+        kind: HaloEventKind = .completed
+    ) {
         self.bundleIdentifier = bundleIdentifier
         self.source = source
         self.label = label
+        self.kind = kind
     }
 
     public var key: String { source ?? bundleIdentifier }
@@ -27,13 +34,23 @@ public struct PendingHalos {
         return halos[currentIndex]
     }
 
-    /// Adds the halo, or replaces the label of the halo with the same key.
-    public mutating func add(_ halo: PendingHalo) {
+    /// Adds the halo, or replaces the label and kind of the halo with the same key,
+    /// because the latest event is the job's current state.
+    /// An urgent halo goes after the other urgent halos and becomes current.
+    /// Returns false for a duplicate of a pending halo.
+    @discardableResult
+    public mutating func add(_ halo: PendingHalo) -> Bool {
         if let index = halos.firstIndex(where: { $0.key == halo.key }) {
-            halos[index].label = halo.label
-        } else {
-            halos.append(halo)
+            guard halos[index] != halo else { return false }
+            halos[index] = halo
+            return true
         }
+        let index = halo.kind.isUrgent
+            ? halos.firstIndex(where: { !$0.kind.isUrgent }) ?? halos.count
+            : halos.count
+        halos.insert(halo, at: index)
+        if halo.kind.isUrgent { currentIndex = index }
+        return true
     }
 
     @discardableResult

@@ -145,6 +145,7 @@ if requestedApplication != nil || CodexNotification.isTurnCompletion(arguments: 
         ("app", requestedApplication ?? "com.openai.codex"),
         ("source", value(after: "--source", in: arguments)),
         ("label", value(after: "--label", in: arguments)),
+        ("event", value(after: "--event", in: arguments)),
     ]))
 }
 runPreviousNotifier(arguments: arguments)
