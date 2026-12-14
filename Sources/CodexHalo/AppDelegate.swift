@@ -42,8 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         configureMenu()
         eventMonitor.onEvent = { [weak self] event in
             switch event {
-            case let .show(bundleIdentifier, source, label, kind):
-                self?.showHalo(for: bundleIdentifier, source: source, label: label, kind: kind)
+            case let .show(bundleIdentifier, source, label, kind, color):
+                self?.showHalo(for: bundleIdentifier, source: source, label: label, kind: kind, color: color)
             case let .dismiss(source):
                 self?.endSnooze(key: source)
                 self?.clearHalos { $0.source == source }
@@ -144,7 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 self?.snoozeWorkItems[key] = nil
                 self?.showHalo(
-                    for: halo.bundleIdentifier, source: halo.source, label: halo.label, kind: halo.kind
+                    for: halo.bundleIdentifier, source: halo.source, label: halo.label, kind: halo.kind,
+                    color: halo.color
                 )
             }
         }
@@ -299,7 +300,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for requestedBundleIdentifier: String?,
         source: String? = nil,
         label: String? = nil,
-        kind: HaloEventKind = .completed
+        kind: HaloEventKind = .completed,
+        color: String? = nil
     ) {
         guard preferences.enabled,
               let bundleIdentifier = requestedBundleIdentifier
@@ -309,7 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let halo = PendingHalo(
-            bundleIdentifier: bundleIdentifier, source: source, label: label, kind: kind
+            bundleIdentifier: bundleIdentifier, source: source, label: label, kind: kind, color: color
         )
         deferredHalos[halo.key] = nil
         var activity = activity(for: bundleIdentifier)
@@ -342,7 +344,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.deferredWorkItem = nil
                 for halo in self.deferredHalos.values {
                     self.showHalo(
-                        for: halo.bundleIdentifier, source: halo.source, label: halo.label, kind: halo.kind
+                        for: halo.bundleIdentifier, source: halo.source, label: halo.label, kind: halo.kind,
+                    color: halo.color
                     )
                 }
                 self.scheduleDeferredCheck()
@@ -454,7 +457,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         haloController.showHalo(
             duration: preferences.duration,
-            color: application.color
+            color: halo.color.flatMap(color(fromHex:)) ?? application.color
         )
         haloController.showCards(
             pendingHalos.halos.compactMap { pending in
@@ -462,7 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     HaloCard(
                         key: pending.key,
                         label: pending.kind.mark + " " + (pending.label ?? $0.name),
-                        color: $0.color,
+                        color: pending.color.flatMap(color(fromHex:)) ?? $0.color,
                         snoozeMinutes: nextSnoozeMinutes(key: pending.key)
                     )
                 }

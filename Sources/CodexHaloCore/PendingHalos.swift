@@ -6,17 +6,21 @@ public struct PendingHalo: Equatable, Sendable {
     public let source: String?
     public var label: String?
     public var kind: HaloEventKind
+    /// A `#rrggbb` hex that overrides the application colour, such as the answering model's colour.
+    public var color: String?
 
     public init(
         bundleIdentifier: String,
         source: String? = nil,
         label: String? = nil,
-        kind: HaloEventKind = .completed
+        kind: HaloEventKind = .completed,
+        color: String? = nil
     ) {
         self.bundleIdentifier = bundleIdentifier
         self.source = source
         self.label = label
         self.kind = kind
+        self.color = color
     }
 
     public var key: String { source ?? bundleIdentifier }
@@ -34,7 +38,7 @@ public struct PendingHalos {
         return halos[currentIndex]
     }
 
-    /// Adds the halo, or replaces the label and kind of the halo with the same key,
+    /// Adds the halo, or replaces the label, kind and colour of the halo with the same key,
     /// because the latest event is the job's current state.
     /// An urgent halo goes after the other urgent halos and becomes current.
     /// Returns false for a duplicate of a pending halo.

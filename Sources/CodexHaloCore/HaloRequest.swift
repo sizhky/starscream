@@ -2,13 +2,14 @@ import Foundation
 
 /// A request that reached the local trigger.
 /// `show` adds a halo; `dismiss` clears the halo of one source.
+/// `color` is a `#rrggbb` hex that overrides the application colour for this halo.
 public enum HaloEvent: Equatable, Sendable {
-    case show(bundleIdentifier: String?, source: String?, label: String?, kind: HaloEventKind = .completed)
+    case show(bundleIdentifier: String?, source: String?, label: String?, kind: HaloEventKind = .completed, color: String? = nil)
     case dismiss(source: String)
 }
 
 public enum HaloRequest {
-    /// Reads `POST /halo?app=&source=&label=&event=` and `POST /halo/dismiss?source=`.
+    /// Reads `POST /halo?app=&source=&label=&event=&color=` and `POST /halo/dismiss?source=`.
     /// Returns nil for every other request.
     public static func event(_ data: Data) -> HaloEvent? {
         guard let parts = requestLineParts(data), parts.count == 3,
@@ -28,7 +29,8 @@ public enum HaloRequest {
                 bundleIdentifier: value("app"),
                 source: value("source"),
                 label: value("label"),
-                kind: HaloEventKind(query: value("event"))
+                kind: HaloEventKind(query: value("event")),
+                color: value("color")
             )
         case "/halo/dismiss":
             return value("source").map { .dismiss(source: $0) }

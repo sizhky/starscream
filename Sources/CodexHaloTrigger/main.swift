@@ -146,6 +146,7 @@ if requestedApplication != nil || CodexNotification.isTurnCompletion(arguments: 
         ("source", value(after: "--source", in: arguments)),
         ("label", value(after: "--label", in: arguments)),
         ("event", value(after: "--event", in: arguments)),
+        ("color", value(after: "--color", in: arguments)),
     ]))
 }
 runPreviousNotifier(arguments: arguments)

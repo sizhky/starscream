@@ -48,3 +48,10 @@ import Testing
     let data = Data("POST /halo?app=a&event=failed HTTP/1.1\r\n\r\n".utf8)
     #expect(HaloRequest.event(data) == .show(bundleIdentifier: "a", source: nil, label: nil, kind: .failed))
 }
+
+@Test func readsColor() {
+    let data = Data("POST /halo?app=dev.sizhky.sutragana&event=input_needed&color=%237ad151 HTTP/1.1\r\n\r\n".utf8)
+    #expect(HaloRequest.event(data) == .show(
+        bundleIdentifier: "dev.sizhky.sutragana", source: nil, label: nil, kind: .inputNeeded, color: "#7ad151"
+    ))
+}
