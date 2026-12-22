@@ -1,5 +1,6 @@
 import AppKit
 
+/// Draws nothing itself: it places the halo cards of one screen.
 final class HaloWindow: NSWindow {
     let cardPanel = HaloCardPanel()
 
@@ -23,7 +24,6 @@ final class HaloWindow: NSWindow {
         ]
         isReleasedWhenClosed = false
         animationBehavior = .none
-        contentView = HaloView(frame: NSRect(origin: .zero, size: screen.frame.size))
     }
 
     override var canBecomeKey: Bool { false }
@@ -33,12 +33,9 @@ final class HaloWindow: NSWindow {
         rejoinAllSpaces()
         setFrame(screen?.frame ?? frame, display: true)
         orderFrontRegardless()
-        (contentView as? HaloView)?.setColor(color)
-        (contentView as? HaloView)?.show(duration: duration)
     }
 
     func hide() {
-        (contentView as? HaloView)?.stop()
         cardPanel.orderOut(nil)
         orderOut(nil)
     }
