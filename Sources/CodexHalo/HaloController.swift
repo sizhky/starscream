@@ -1,10 +1,14 @@
 import AppKit
+import OSLog
 
 @MainActor
 final class HaloController {
     private var windows: [CGDirectDisplayID: HaloWindow] = [:]
     private var screenObserver: NSObjectProtocol?
     private var spaceObserver: NSObjectProtocol?
+    private var shownHalo: (duration: TimeInterval, color: NSColor)?
+    private var shownCards: (cards: [HaloCard], currentKey: String?)?
+    private let logger = Logger(subsystem: "com.yeshwanth.CodexHalo", category: "spaces")
     var onGo: ((String) -> Void)?
     var onDismiss: ((String) -> Void)?
     var onSnooze: ((String) -> Void)?
@@ -19,15 +23,15 @@ final class HaloController {
                 self?.reconcileScreens()
             }
         }
-        // The windows can drop off other desktops while the app runs; the
-        // trigger is not known. Re-register them on each desktop change.
+        // macOS can detach a window from all desktops while the app runs; the
+        // trigger is not known. A new window joins all desktops again.
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.windows.values.forEach { $0.rejoinAllSpaces() }
+                self?.replaceDetachedWindows()
             }
         }
         reconcileScreens()
@@ -35,10 +39,12 @@ final class HaloController {
 
     func showHalo(duration: TimeInterval, color: NSColor) {
         reconcileScreens()
+        shownHalo = (duration, color)
         windows.values.forEach { $0.show(duration: duration, color: color) }
     }
 
     func showCards(_ cards: [HaloCard], currentKey: String?) {
+        shownCards = (cards, currentKey)
         for window in windows.values {
             guard let screen = window.screen else { continue }
             window.cardPanel.show(cards: cards, currentKey: currentKey, on: screen)
@@ -46,7 +52,21 @@ final class HaloController {
     }
 
     func hideHalo() {
+        shownHalo = nil
+        shownCards = nil
         windows.values.forEach { $0.hide() }
+    }
+
+    private func replaceDetachedWindows() {
+        let detached = windows.filter { $0.value.isVisible && !$0.value.isOnActiveSpace }
+        guard !detached.isEmpty else { return }
+        logger.notice("Replacing \(detached.count) halo windows detached from the active desktop")
+        for (id, window) in detached {
+            window.close()
+            windows[id] = nil
+        }
+        if let halo = shownHalo { showHalo(duration: halo.duration, color: halo.color) }
+        if let cards = shownCards { showCards(cards.cards, currentKey: cards.currentKey) }
     }
 
     private func reconcileScreens() {
