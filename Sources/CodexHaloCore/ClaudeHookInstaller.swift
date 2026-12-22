@@ -13,7 +13,8 @@ public enum ClaudeHookInstaller {
     ]
 
     /// Adds one hook per event that runs `hookPath`. Existing hooks stay.
-    /// An event that already runs the script is left unchanged.
+    /// A hook that already runs the script is pointed at `hookPath`,
+    /// so a moved app bundle replaces its stale path.
     public static func install(in data: Data, hookPath: String) throws -> Data {
         guard var root = try JSONSerialization.jsonObject(with: data)
                 as? [String: Any]
@@ -24,23 +25,29 @@ public enum ClaudeHookInstaller {
         let scriptName = URL(fileURLWithPath: hookPath).lastPathComponent
         var changed = false
         for event in events {
+            let command = "\(shellQuote(hookPath)) \(event.argument)"
             var entries = hooks[event.name] as? [[String: Any]] ?? []
-            let existing = String(
-                decoding: try JSONSerialization.data(withJSONObject: entries),
-                as: UTF8.self
-            )
-            guard !existing.contains(scriptName) else { continue }
-            var entry: [String: Any] = [
-                "hooks": [[
-                    "type": "command",
-                    "command": "\(shellQuote(hookPath)) \(event.argument)",
-                    "async": true,
-                ]],
-            ]
-            entry["matcher"] = event.matcher
-            entries.append(entry)
+            var found = false
+            for (index, entry) in entries.enumerated() {
+                guard var commands = entry["hooks"] as? [[String: Any]] else { continue }
+                for (slot, hook) in commands.enumerated()
+                where (hook["command"] as? String)?.contains(scriptName) == true {
+                    found = true
+                    guard hook["command"] as? String != command else { continue }
+                    commands[slot]["command"] = command
+                    changed = true
+                }
+                entries[index]["hooks"] = commands
+            }
+            if !found {
+                var entry: [String: Any] = [
+                    "hooks": [["type": "command", "command": command, "async": true]],
+                ]
+                entry["matcher"] = event.matcher
+                entries.append(entry)
+                changed = true
+            }
             hooks[event.name] = entries
-            changed = true
         }
         guard changed else { return data }
         root["hooks"] = hooks

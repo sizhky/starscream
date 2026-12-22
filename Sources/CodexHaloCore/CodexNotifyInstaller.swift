@@ -10,7 +10,12 @@ public struct CodexNotifyInstaller {
         triggerPath: String
     ) throws -> String {
         if config.contains("CodexHaloTrigger") {
-            return config
+            // A moved app bundle leaves a stale trigger path; point it at triggerPath.
+            return config.replacingOccurrences(
+                of: #"[^"'\\\[\],]*/CodexHaloTrigger"#,
+                with: NSRegularExpression.escapedTemplate(for: triggerPath),
+                options: .regularExpression
+            )
         }
 
         let previous: [String]

@@ -23,3 +23,11 @@ private let hookPath = "/Applications/Codex Halo.app/Contents/Resources/claude-h
     let second = try ClaudeHookInstaller.install(in: first, hookPath: hookPath)
     #expect(first == second)
 }
+
+@Test func claudeHookInstallReplacesStaleScriptPath() throws {
+    let stale = "'/Users/me/Applications/Codex Halo.app/Contents/Resources/claude-halo-hook.sh' stop"
+    let input = Data(#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\#(stale)"}]}]}}"#.utf8)
+    let text = String(decoding: try ClaudeHookInstaller.install(in: input, hookPath: hookPath), as: UTF8.self)
+    #expect(!text.contains("/Users/me/Applications"))
+    #expect(text.contains("'\(hookPath)' stop"))
+}

@@ -36,3 +36,19 @@ import Testing
     )
     #expect(first == second)
 }
+
+@Test func replacesStaleTriggerPath() throws {
+    let config = #"""
+    notify = [
+        "/other/notifier",
+        "--previous-notify",
+        "[\"/Users/me/Applications/Codex Halo.app/Contents/MacOS/CodexHaloTrigger\"]",
+    ]
+    """#
+    let output = try CodexNotifyInstaller.install(
+        in: config,
+        triggerPath: "/Applications/Codex Halo.app/Contents/MacOS/CodexHaloTrigger"
+    )
+    #expect(output.contains(#"[\"/Applications/Codex Halo.app/Contents/MacOS/CodexHaloTrigger\"]"#))
+    #expect(!output.contains("/Users/me"))
+}
