@@ -13,7 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let preferences = HaloPreferences()
     private let haloController = HaloController()
     private let interactionMonitor = ApplicationInteractionMonitor()
-    private let shortcutMonitor = GlobalShortcutMonitor()
+    private let shortcutMonitor = GlobalShortcutMonitor(hotKeyID: 1)
+    private let snoozeShortcutMonitor = GlobalShortcutMonitor(hotKeyID: 2)
     private let eventMonitor = CodexEventMonitor(
         sources: [LocalHTTPCompletionSource()]
     )
@@ -58,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcutMonitor.onTrigger = { [weak self] in
             self?.dismissCurrentHalo()
         }
+        snoozeShortcutMonitor.onTrigger = { [weak self] in
+            guard let key = self?.pendingHalos.current?.key else { return }
+            self?.snoozeHalo(key: key)
+        }
         haloController.onDismiss = { [weak self] key in
             self?.endSnooze(key: key)
             self?.clearHalos { $0.key == key }
@@ -74,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.clearHalos { $0.key == key }
         }
         applyDismissShortcut()
+        let snoozeRegistered = snoozeShortcutMonitor.update(shortcut: .snooze)
+        logger.log("snooze shortcut ⌥Escape; registered \(snoozeRegistered, privacy: .public)")
         eventMonitor.start()
         interactionMonitor.requestPermission()
         enableLoginIfNeeded()
@@ -83,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventMonitor.stop()
         interactionMonitor.stop()
         shortcutMonitor.stop()
+        snoozeShortcutMonitor.stop()
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

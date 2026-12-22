@@ -14,6 +14,12 @@ final class GlobalShortcutMonitor {
 
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
+    /// Tells this monitor's presses apart from other monitors' presses.
+    fileprivate let hotKeyID: UInt32
+
+    init(hotKeyID: UInt32) {
+        self.hotKeyID = hotKeyID
+    }
 
     /// Registers `shortcut` and drops any earlier one. `nil` leaves no key
     /// registered. Returns `false` when the system holds the combination.
@@ -33,7 +39,7 @@ final class GlobalShortcutMonitor {
         let status = RegisterEventHotKey(
             shortcut.keyCode,
             shortcut.modifiers,
-            EventHotKeyID(signature: hotKeySignature, id: 1),
+            EventHotKeyID(signature: hotKeySignature, id: hotKeyID),
             GetEventDispatcherTarget(),
             0,
             &hotKey
@@ -67,11 +73,23 @@ final class GlobalShortcutMonitor {
 }
 
 /// Carbon sends the press to this C function. It runs on the main run loop.
-private let hotKeyHandler: EventHandlerUPP = { _, _, userData in
-    guard let userData else { return OSStatus(eventNotHandledErr) }
+/// A press for another monitor's ID passes to the next handler.
+private let hotKeyHandler: EventHandlerUPP = { _, event, userData in
+    guard let event, let userData else { return OSStatus(eventNotHandledErr) }
+    var pressedID = EventHotKeyID()
+    GetEventParameter(
+        event,
+        EventParamName(kEventParamDirectObject),
+        EventParamType(typeEventHotKeyID),
+        nil,
+        MemoryLayout<EventHotKeyID>.size,
+        nil,
+        &pressedID
+    )
     let monitor = Unmanaged<GlobalShortcutMonitor>
         .fromOpaque(userData)
         .takeUnretainedValue()
+    guard pressedID.id == monitor.hotKeyID else { return OSStatus(eventNotHandledErr) }
     MainActor.assumeIsolated { monitor.onTrigger?() }
     return noErr
 }

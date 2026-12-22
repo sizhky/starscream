@@ -16,9 +16,10 @@ public struct HaloShortcut: Equatable, Sendable {
 
     /// Carbon modifier masks.
     private static let command: UInt32 = 0x0100
+    private static let option: UInt32 = 0x0800
     /// Control, option, and command together. Three modifiers keep the
     /// combination clear of common application shortcuts.
-    private static let controlOptionCommand: UInt32 = 0x1000 | 0x0800 | command
+    private static let controlOptionCommand: UInt32 = 0x1000 | option | command
 
     /// Identifier stored when the user turns the shortcut off.
     public static let offID = "off"
@@ -49,6 +50,14 @@ public struct HaloShortcut: Equatable, Sendable {
             modifiers: controlOptionCommand
         ),
     ]
+
+    /// Fixed combination that snoozes the halo on screen.
+    public static let snooze = HaloShortcut(
+        id: "option-escape",
+        title: "⌥Escape",
+        keyCode: 53,
+        modifiers: option
+    )
 
     public static func preset(id: String) -> HaloShortcut? {
         presets.first { $0.id == id }
