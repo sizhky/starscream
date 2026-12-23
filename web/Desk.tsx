@@ -98,7 +98,7 @@ function Band({ word, Glyph, question, tool, app, fit: { run, logo }, onCut }: {
     const words = useRef<HTMLElement>(null);
     useLayoutEffect(() => { const el = words.current; if (el) onCut?.(el.scrollHeight > el.clientHeight + 2); }, [question, run, onCut]);
     return <div className={`desk-band${logo === 'beside' ? ' short' : ''}`} title={word}><Glyph className="desk-kind" /><span style={{ width: run }}><i ref={words}>{question}</i></span>
-        {logo && <ToolLogo tool={tool} className="desk-logo" role="img" aria-label={app} />}</div>;
+        <ToolLogo tool={tool} className="desk-logo" role="img" aria-label={app} /></div>;
 }
 
 /** When each card on the desk pulses. A card keeps its delay for as long as it lies there, so its pulse never jumps. */
@@ -413,13 +413,13 @@ export function Desk() {
 
     const lying = placed.map(({ card, y, end }, i) => {
         const key = cardKey(card), isOpen = key === open && !!box;
-        const over = placed.slice(i + 1).find((p) => p !== opened);  // The card that covers this one.
-        const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && over.y - y) : undefined;
+        const over = placed.slice(0, i).filter((p) => p !== opened).at(-1);  // The card that covers the top of this one.
+        const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && end - over.end) : undefined;
         const fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
         const style = {
-            '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
+            '--y': `${isOpen ? box.y : end - (glass?.low ?? rest)}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
             // The open card lies under the others, so it does not cover their bands.
-            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : i + 1,
+            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : placed.length - i,
         } as React.CSSProperties;
         return { card, key, isOpen, fit, style, state: `${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}` };
     });

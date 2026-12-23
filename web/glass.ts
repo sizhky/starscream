@@ -48,7 +48,6 @@ export function outside(panes: Pane[], width: number, height: number): string {
     return path;
 }
 
-const HOSTS = '.desk-card, .desk-chip';
 const STILL = 20;  // Frames without a change before the loop rests. A transition starts a frame or two after its render.
 
 /** The place of a part in its card before the card moves, whatever elements lie between the two. */
@@ -59,7 +58,9 @@ function within(part: HTMLElement, host: HTMLElement) {
 }
 
 function measure(root: HTMLElement): Pane[] {
-    return [...root.querySelectorAll<HTMLElement>(HOSTS)].flatMap((host) => {
+    // The app draws the first pane at the back. Each card lies under the one before it, and the chips lie on top.
+    const all = (hosts: string) => [...root.querySelectorAll<HTMLElement>(hosts)];
+    return [...all('.desk-card').reverse(), ...all('.desk-chip')].flatMap((host) => {
         const style = getComputedStyle(host), m = new DOMMatrixReadOnly(style.transform);
         const [ox, oy] = style.transformOrigin.split(' ').map(parseFloat), turn = Math.atan2(m.b, m.a) * 180 / Math.PI;
         const pane = (el: HTMLElement, role: Pane['role'], name: string): Pane => {

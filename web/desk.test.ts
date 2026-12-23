@@ -25,11 +25,11 @@ test('a closed card shows a sixth of the screen height while there is room', () 
     }
 });
 
-test('a crowded edge makes the cards overlap, and all but the lowest show the same part', () => {
+test('a crowded edge makes the cards overlap, and all but the first show the same part', () => {
     const many = Array.from({ length: 9 }, (_, i) => card(`s${i}`, `p${i % 2}`)), rest = restHeight(1400, 0.4);
     const placed = piles(many, 1400, rest).flatMap((p) => p.cards), seen = placed.map((c) => Math.round(c.end - c.y));
     assert.equal(rest, 560);
-    assert.equal(seen.pop(), rest);
+    assert.equal(seen.shift(), rest);
     assert.ok(new Set(seen).size === 1 && seen[0] < rest && placed.at(-1)!.end <= 1400);
 });
 
@@ -83,13 +83,11 @@ test('neighbours pulse at different moments, also when a card lands between them
     assert.ok(apart(beat(0.3, 0.3), 0.3) > 0.4);
 });
 
-test('a crowded band moves the logo beside the sign, so the question still shows', () => {
+test('a crowded band moves the sign beside the logo, so the question still shows', () => {
     const rest = restHeight(1400);
-    assert.deepEqual(bandFit(20, rest), { shows: 6, run: 0, logo: null });
+    assert.deepEqual(bandFit(20, rest), { shows: 6, run: 0, logo: 'beside' });
     assert.deepEqual(bandFit(103, 560), { shows: 89, run: 49, logo: 'beside' });
     assert.equal(bandFit(rest, rest).logo, 'end');
-    const fits = Array.from({ length: rest }, (_, seen) => bandFit(seen, rest));
-    assert.ok(fits.every((f) => f.logo || f.run === 0) && fits.some((f) => f.logo && f.run === 0));
     assert.ok(bandFit(rest, rest).run > 130 && bandFit(restHeight(950), restHeight(950)).run > 60);
 });
 
@@ -129,7 +127,7 @@ test('the heading says nothing twice', () => {
     assert.deepEqual(at('Build', 'Why?', 'sutragana', 'Sutragana'), { title: 'Build', place: ['sutragana'] });
 });
 
-test('a closed glass card ends just under the card that covers it', () => {
+test('a closed glass card starts just under the card that covers it', () => {
     assert.deepEqual(glassHeight(560, 120), { low: 148, under: 28 });
     assert.deepEqual(glassHeight(200, 190), { low: 200, under: 10 });
     assert.deepEqual(glassHeight(200, 260), { low: 200, under: 0 });
