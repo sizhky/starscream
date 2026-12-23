@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
 import { outside, placedAt, type Pane } from './glass.ts';
-import { samples } from './samples.ts';
+import { onDesk, samples } from './samples.ts';
 
 const card = (session: string, project: string, at = '1'): DeskCard =>
     ({ tool: 'sutragana', session, project, turn: 't', at, title: session, question: 'q', answer: 'a', model: 'opus', colour: '#9a244f', event: 'completed', can: ['open', 'reply'] });
@@ -160,6 +160,10 @@ test('the test cards cover every client, event and way to answer', () => {
     assert.ok(cards.every((c) => c.sample && c.at <= cards[0].at));
     assert.equal(new Set(cards.map(cardKey)).size, cards.length);
     assert.notEqual(stamp(cards[0]), stamp(samples('6')[0]));
+    const real = { ...cards[0], sample: undefined, session: 'real' }, first = onDesk([real, ...cards], []);
+    assert.deepEqual(first, [real, ...cards.slice(0, 3)]);
+    assert.deepEqual(new Set(first.slice(1).map((c) => c.event)), new Set(['completed', 'input_needed', 'failed']));
+    assert.deepEqual(onDesk(cards, [stamp(cards[1])]), [cards[0], cards[2], cards[3]]);
 });
 
 test('a pane follows the turn of its card', () => {

@@ -1,5 +1,5 @@
 // Test cards of every kind, on the desk while the settings window is open (Settings.swift). They live only in the page: no action leaves it.
-import type { DeskCard } from './desk.ts';
+import { stamp, type DeskCard } from './desk.ts';
 
 const LONG = `## Good News: the import is **twice as fast**
 
@@ -44,18 +44,19 @@ const QUESTIONS = JSON.stringify([
 ]);
 
 type Kind = Pick<DeskCard, 'tool' | 'title' | 'question' | 'answer' | 'model' | 'colour' | 'event' | 'can'> & Partial<DeskCard>;
+// The first three show each state and three apps.
 const KINDS: Record<string, Kind> = {
     finished: { tool: 'claude-code', title: 'Faster import', question: 'Make the import faster', model: 'opus', colour: '#9a244f', event: 'completed', can: ['open', 'reply'], answer: LONG },
+    approval: { tool: 'codex', title: 'Clean the build', question: 'Clean the build folder and build again', model: 'sol', colour: '#2a6fdb', event: 'input_needed', can: ['open'], answer: '',
+        ask: { id: 'sample-approval', name: 'Bash', text: 'Remove the old build, then build again\n\n```sh\nmake clean && make build\n```' } },
+    failed: { tool: 'sutragana', title: 'Weekly report', question: 'Write the weekly report', model: 'luna', colour: '#6b4bd6', event: 'failed', can: ['open', 'reply'], project_id: 'starscream',
+        answer: 'The model did not answer in time. Every action on this card fails too, so you can test that.' },
     question: { tool: 'sutragana', title: 'Import plan', question: 'Plan the import', model: 'astra', colour: '#1d2a5c', event: 'input_needed', can: ['open', 'reply'], project_id: 'starscream',
         answer: `Both choices work for the files we have. One question decides the rest.\n\n\`\`\`sutragana-questions\n${QUESTIONS}\n\`\`\`` },
     ask: { tool: 'claude-code', title: 'Release', question: 'Prepare the release', model: 'fable', colour: '#c25a1c', event: 'input_needed', can: ['open'], answer: '',
         ask: { id: 'sample-ask', questions: [
             { header: 'Checks', question: 'Which checks should run first?', multiSelect: true, options: [{ label: 'Tests', description: 'About a minute.' }, { label: 'Types' }, { label: 'Lint' }] },
             { header: 'Version', question: 'Which version is this?', options: [{ label: '1.4.0', description: 'New features.' }, { label: '1.3.1', description: 'Fixes only.' }] }] } },
-    approval: { tool: 'codex', title: 'Clean the build', question: 'Clean the build folder and build again', model: 'sol', colour: '#2a6fdb', event: 'input_needed', can: ['open'], answer: '',
-        ask: { id: 'sample-approval', name: 'Bash', text: 'Remove the old build, then build again\n\n```sh\nmake clean && make build\n```' } },
-    failed: { tool: 'sutragana', title: 'Weekly report', question: 'Write the weekly report', model: 'luna', colour: '#6b4bd6', event: 'failed', can: ['open', 'reply'], project_id: 'starscream',
-        answer: 'The model did not answer in time. Every action on this card fails too, so you can test that.' },
     draft: { tool: 'codex-desktop', title: 'Rename the settings', model: 'sol', colour: '#2a6fdb', event: 'completed', can: ['open', 'draft'], answer: 'I renamed them in all 14 files.',
         question: 'Rename every setting that starts with "desk" so that it starts with "card", keep the old names working for one more release, and list each file that you changed so that I can check them one by one before we ship' },
     readonly: { tool: 'claude-desktop', title: 'Holiday dates', question: 'Which days are free in January?', model: 'haiku', colour: '#2f8f6b', event: 'completed', can: ['open'], read: true,
@@ -68,3 +69,10 @@ export const samples = (at: string): DeskCard[] => Object.entries(KINDS).map(([k
 
 /** What an action on a test card returns: nothing happens, and the failed card shows how a failed action looks. */
 export const sampleAct = async (card: DeskCard) => card.event === 'failed' ? 'This test card fails on purpose.' : '';
+
+/** The cards on the desk: every real one, and at most three test cards, because more of them leave no room for a question on a closed card.
+ *  When the user takes a test card off, the next kind takes its place. */
+export function onDesk(cards: DeskCard[], gone: string[], most = 3): DeskCard[] {
+    let tests = 0;
+    return cards.filter((c) => !gone.includes(stamp(c)) && (!c.sample || ++tests <= most));
+}
