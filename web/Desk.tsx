@@ -15,6 +15,7 @@ import { AlertIcon, QuestionIcon, ToolLogo } from './icons.tsx';
 import { onDesk, sampleAct, samples } from './samples.ts';
 import { ProseInput } from '@sutragana/LivePreviewEditor.tsx';
 import { TREE_LOADED } from '@sutragana/Notes.tsx';
+import { IMAGE_REF } from '@sutragana/mobileTree.ts';
 import { detail, json, send, store, storedJson, viewProject } from '@sutragana/native.ts';
 import { readingLine, wheelPx } from '@sutragana/readingLine.ts';
 
@@ -91,6 +92,10 @@ function Body({ card, asks, draft, onDraft, filled, onFilled, onAct, busy, error
 /** Whether the user answered anything on a question form. Opening another question is not an answer. */
 const begun = (f?: Filled) => !!f && (f.picks.some((p) => p.length > 0) || f.others.some(Boolean) || !!f.notes.trim());
 
+/** A question as a card shows it. The card keeps the image paths, because Retry sends them again.
+ *  shownQuestion('see [Image: /a.png]') → 'see [IMAGE]' */
+const shownQuestion = (question: string) => question.replace(new RegExp(IMAGE_REF, 'g'), '[IMAGE]');
+
 /** What happened, the question turned to read upwards, and the app's logo. `onCut` hears whether the band has room for the whole question. */
 function Band({ word, Glyph, question, tool, app, fit: { run, logo }, onCut }: {
     word: string; Glyph: typeof CheckIcon; question: string; tool: string; app: string; fit: ReturnType<typeof bandFit>; onCut?: (cut: boolean) => void;
@@ -147,7 +152,7 @@ function Answer({ card, asks, form }: { card: DeskCard; asks: boolean; form: Rea
     return (
         <div className="desk-tile">
             <div className="desk-thread" ref={thread}>
-                {asks && <div className="desk-question">{card.question}</div>}
+                {asks && <div className="desk-question">{shownQuestion(card.question)}</div>}
                 {card.ask?.name && <p className="desk-wants">Wants to use <b>{card.ask.name}</b></p>}
                 {text && <CanvasCards.Provider value={todos}><div className="answer" {...(canvas && { 'data-note-msg': card.turn, 'data-note-part': 'answer' })}>
                     <AnswerPieces text={text} steps={NO_STEPS} remarkPlugins={PLUGINS} foldHeadings="first-open" />
@@ -438,7 +443,7 @@ export function Desk() {
                         className={`desk-card${state}${!error && (card.read || seen.includes(stamp(card))) ? ' seen' : ''}`}
                         style={style}>
                         <div className="desk-paper">
-                            <Band word={word} Glyph={Glyph} question={card.question} tool={card.tool} app={app} fit={fit} onCut={isOpen ? setCut : undefined} />
+                            <Band word={word} Glyph={Glyph} question={shownQuestion(card.question)} tool={card.tool} app={app} fit={fit} onCut={isOpen ? setCut : undefined} />
                             {isOpen && <div className="desk-sheet">
                                 <header>
                                     <div>
