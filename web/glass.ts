@@ -1,7 +1,7 @@
 // Where the app draws Liquid Glass under the page (Glass.swift). The page leaves those parts empty (desk.css).
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
-export type Pane = { id: string; role: 'sheet' | 'tile' | 'band'; x: number; y: number; w: number; h: number; radius: number; turn: number; tint?: string };
+export type Pane = { id: string; role: 'sheet' | 'band'; x: number; y: number; w: number; h: number; radius: number; turn: number; tint?: string };
 type Matrix = { a: number; b: number; c: number; d: number; e: number; f: number };
 
 /** Where a point of an element lands once the element's transform turns it around its origin. */
@@ -11,7 +11,6 @@ export function placedAt(m: Matrix, origin: { x: number; y: number }, x: number,
 }
 
 const HOSTS = '.desk-card, .desk-chip';
-const PARTS: [string, Pane['role']][] = [['.desk-band', 'band'], ['.desk-sheet header', 'tile'], ['.desk-tile', 'tile'], ['.desk-compose', 'tile'], ['.desk-error', 'tile']];
 const STILL = 20;  // Frames without a change before the loop rests. A transition starts a frame or two after its render.
 
 /** The place of a part in its card before the card moves, whatever elements lie between the two. */
@@ -33,12 +32,12 @@ function measure(root: HTMLElement): Pane[] {
                 radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, ...(role === 'band' && { tint: style.getPropertyValue('--kind').trim() }),
             };
         };
-        if (host.matches('.desk-chip')) return [pane(host, 'tile', 'chip')];
-        return [pane(host, 'sheet', 'sheet'), ...PARTS.flatMap(([css, role]) => [...host.querySelectorAll<HTMLElement>(css)].map((el, i) => pane(el, role, `${css}${i}`)))];
+        if (host.matches('.desk-chip')) return [pane(host, 'sheet', 'chip')];
+        return [pane(host, 'sheet', 'sheet'), ...[...host.querySelectorAll<HTMLElement>('.desk-band')].map((el) => pane(el, 'band', 'band'))];
     });
 }
 
-/** Tells the app where the glass lies, on each frame while a card moves or a tile changes its size. */
+/** Tells the app where the glass lies, on each frame while a card moves or changes its size. */
 export function useGlass(on: boolean, post: ((panes: Pane[]) => void) | undefined) {
     const root = useRef<HTMLDivElement>(null);
     const wake = useRef(() => {});
@@ -54,7 +53,7 @@ export function useGlass(on: boolean, post: ((panes: Pane[]) => void) | undefine
         };
         wake.current = () => { still = 0; frame ||= requestAnimationFrame(step); };
         const sizes = new ResizeObserver(() => wake.current());
-        const watch = () => root.current?.querySelectorAll('.desk-card, .desk-tile, .desk-compose').forEach((el) => sizes.observe(el));
+        const watch = () => root.current?.querySelectorAll('.desk-card').forEach((el) => sizes.observe(el));
         const parts = new MutationObserver(() => { watch(); wake.current(); });
         parts.observe(root.current, { childList: true, subtree: true });
         watch();

@@ -3,8 +3,9 @@ import AppKit
 
 /// One pane as the page reports it (web/glass.ts): its centre and size in page points, and its turn in degrees, clockwise.
 struct Pane: Equatable {
-    /// `sheet` bends what lies behind the card. A `tile` frosts it, so that text on it can be read. A `band` has the colour of what happened.
-    enum Role: String { case sheet, tile, band }
+    /// `sheet` is the whole card, and what lies behind it stays in sight. A `band` on it has the colour of what happened.
+    /// Glass on glass turns solid, so no other part of a card has a pane.
+    enum Role: String { case sheet, band }
     let id: String, role: Role
     var x, y, w, h, radius, turn: Double
     var tint: String?
@@ -50,10 +51,10 @@ final class GlassHost: NSView {
     }
 
     private func draw(_ pane: Pane, in view: NSGlassEffectView) {
+        // Regular glass blurs what lies behind to a flat grey. Clear glass burns the colour of a band.
         view.style = pane.role == .sheet ? .clear : .regular
         view.tintColor = switch pane.role {
-        case .sheet: nil
-        case .tile: Self.veil
+        case .sheet: Self.veil
         case .band: pane.tint.flatMap(Self.colour)
         }
         view.cornerRadius = min(pane.radius, pane.w / 2, pane.h / 2)
@@ -62,16 +63,16 @@ final class GlassHost: NSView {
         view.frameCenterRotation = -pane.turn
     }
 
-    /// Keeps text on a tile readable over a white app in dark mode, and over a black app in light mode.
+    /// Keeps text on the card readable over a white app in dark mode, and over a black app in light mode.
     private static let veil = NSColor(name: nil) { look in
         look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.62) : NSColor(white: 1, alpha: 0.5)
+            ? NSColor(srgbRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.6) : NSColor(white: 1, alpha: 0.5)
     }
 
     /// "#5ee29a" as a colour.
     nonisolated static func colour(_ hex: String) -> NSColor? {
         let digits = hex.trimmingCharacters(in: .whitespaces).dropFirst()
         guard digits.count == 6, let value = Int(digits, radix: 16) else { return nil }
-        return NSColor(srgbRed: Double(value >> 16) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255, alpha: 0.88)
+        return NSColor(srgbRed: Double(value >> 16) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255, alpha: 0.75)
     }
 }
