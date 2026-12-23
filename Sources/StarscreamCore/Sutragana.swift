@@ -53,10 +53,10 @@ struct Sutragana {
         return parts.string ?? "sutragana://canvas"
     }
 
-    /// Passes a request of the card page on: pictures, file links and fence extensions of Sutragana's own answers.
-    func forward(_ request: Request, project: String) -> Response? {
-        call("", request.target, method: request.method, project: project, type: request.headers["content-type"] ?? "application/json",
-             body: request.method == "GET" ? nil : request.body, timeout: 10).map { Response(status: $0.status, type: $0.type, body: $0.body) }
+    /// Passes a request of the card page on: pictures, file links, todos and fence extensions of Sutragana's own answers.
+    func forward(_ request: Request, project: String, url: String = "", timeout: TimeInterval = 10) -> Response? {
+        call(url, request.target, method: request.method, project: project, type: request.headers["content-type"] ?? "application/json",
+             body: request.method == "GET" ? nil : request.body, timeout: timeout).map { Response(status: $0.status, type: $0.type, body: $0.body) }
     }
 
     // MARK: Network

@@ -2,6 +2,7 @@
 
 Starscream shows a glowing card at the edge of your screen when an AI agent finishes, fails or needs you.
 Point at a card to read the answer. Then reply, approve or jump to its window from there. Only the Open icon at the top jumps.
+Click a todo box on a Sutragana card to tick it, or right-click it for its status menu. Sutragana saves the change.
 Select text on a card to copy it. A rainbow along the edge of the selection shows that it was copied.
 
 It works with Claude Code, Codex, Claude desktop, Codex desktop and Sutragana. No client needs another one to run.

@@ -138,6 +138,22 @@ final class DeskTests: XCTestCase {
         XCTAssertEqual(call("POST", "/desk/reply", named.merging(["text": "more", "at": "0"]) { $1 }).status, 409)
     }
 
+    func testATodoOfACanvasCardGoesToSutragana() {
+        var sent: [String] = []
+        desk.sutragana.send = { request, _ in
+            sent.append("\(request.httpMethod!) \(request.url!.absoluteString) \(request.value(forHTTPHeaderField: "X-Sutragana-Project")!)")
+            return (200, "application/json", Data("{}".utf8))
+        }
+        desk.remember(event(["tool": "sutragana", "session": "c1", "project": "p1", "turn": "t1", "url": "http://127.0.0.1:2399"]))
+        let own = ["host": "127.0.0.1:1", "x-starscream-token": "secret", "x-sutragana-project": "p1"]
+        XCTAssertEqual(desk.answer(Request("POST", "/canvases/c1/todos/done", own, Data("{}".utf8))).status, 200)
+        XCTAssertEqual(desk.answer(Request("GET", "/canvases/c1/todos/transitions?id=t1:answer:0", own)).status, 200)
+        XCTAssertEqual(sent, ["POST http://127.0.0.1:2399/canvases/c1/todos/done p1", "GET http://127.0.0.1:2399/canvases/c1/todos/transitions?id=t1:answer:0 p1"])
+        XCTAssertEqual(desk.answer(Request("GET", "/canvases/c1/todos/transitions?id=x", ["host": "127.0.0.1:1"])).status, 403, "only our own page")
+        XCTAssertEqual(desk.answer(Request("POST", "/canvases/c1/undo", own)).status, 404, "nothing else of the canvas")
+        XCTAssertEqual(sent.count, 2)
+    }
+
     func testAPastedPictureOfAnotherToolIsKeptHere() {
         let headers = ["host": "127.0.0.1:1", "x-starscream-token": "secret", "x-sutragana-project": "starscream", "content-type": "image/png"]
         let saved = desk.answer(Request("POST", "/images", headers, Data("png".utf8)))

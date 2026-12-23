@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { AnswerPieces, imageField, NO_STEPS } from '@sutragana/AnswerView.tsx';
+import { AnswerPieces, CanvasCards, imageField, NO_STEPS } from '@sutragana/AnswerView.tsx';
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
@@ -14,10 +14,12 @@ import { useGlass, type Pane } from './glass.ts';
 import { AlertIcon, QuestionIcon, ToolLogo } from './icons.tsx';
 import { sampleAct, samples } from './samples.ts';
 import { ProseInput } from '@sutragana/LivePreviewEditor.tsx';
+import { TREE_LOADED } from '@sutragana/Notes.tsx';
 import { detail, json, send, store, storedJson, viewProject } from '@sutragana/native.ts';
 import { readingLine, wheelPx } from '@sutragana/readingLine.ts';
 
 const PLUGINS = [remarkGfm, remarkCancelled, remarkTodoTail, remarkSoftBreaks, remarkMath];
+const NO_BRANCHES = new Set<string>();
 const POLL_MS = 3000, OPEN_MS = 120, CLOSE_MS = 300, TILT = 6, BEAT_S = 2.4, PREVIEW_MS = 4000;
 const SEEN_KEY = 'starscream-seen';
 /** One card size per monitor. The app names the monitor in ?monitor (Panels.swift). */
@@ -45,7 +47,7 @@ const named = (card: DeskCard) => ({ tool: card.tool, session: card.session, at:
 /** Runs one action on a card. `words` is what the user wrote: a failed action puts it back in the reply box. A question form keeps its own answers. */
 type Act = (card: DeskCard, action: () => Promise<string>, words?: string) => void;
 /** What one monitor's page tells the others, so a card leaves, stops glowing or holds the same draft on all of them at once. */
-type News = { gone: string } | { back: string } | { seen: string[] } | { draft: string; text: string } | { form: string; filled?: Filled };
+type News = { gone: string } | { back: string } | { seen: string[] } | { draft: string; text: string } | { form: string; filled?: Filled } | { todos: true };
 /** The answer, and what the user can do on an open card: decide, answer, retry or reply. Questions follow the answer in its scroller, so a long
  *  answer and a long form each get the whole height. */
 function Body({ card, asks, draft, onDraft, filled, onFilled, onAct, busy, error }: {
@@ -117,6 +119,9 @@ function Answer({ card, asks, form }: { card: DeskCard; asks: boolean; form: Rea
     const thread = useRef<HTMLDivElement>(null), end = useRef<HTMLDivElement>(null);
     const [below, setBelow] = useState(false);  // The questions are out of sight, so a button leads to them.
     const hasForm = !!form;
+    // Sutragana's own todo boxes save to this canvas and turn. Another tool's answer has no place to save a tick, so its boxes stay still.
+    const canvas = card.tool === 'sutragana' && card.event !== 'failed' && card.turn && !card.sample ? card.session : null;
+    const todos = useMemo(() => ({ remarkPlugins: PLUGINS, branchedTurns: NO_BRANCHES, canvasId: canvas, project: card.project_id || 'library' }), [canvas, card.project_id]);
     useEffect(() => {
         if (!hasForm || !end.current) return;
         const seen = new IntersectionObserver(([e]) => setBelow(!e.isIntersecting), { root: thread.current, rootMargin: '0px 0px -70px' });
@@ -144,7 +149,9 @@ function Answer({ card, asks, form }: { card: DeskCard; asks: boolean; form: Rea
             <div className="desk-thread" ref={thread}>
                 {asks && <div className="desk-question">{card.question}</div>}
                 {card.ask?.name && <p className="desk-wants">Wants to use <b>{card.ask.name}</b></p>}
-                {text && <div className="answer"><AnswerPieces text={text} steps={NO_STEPS} remarkPlugins={PLUGINS} foldHeadings="first-open" /></div>}
+                {text && <CanvasCards.Provider value={todos}><div className="answer" {...(canvas && { 'data-note-msg': card.turn, 'data-note-part': 'answer' })}>
+                    <AnswerPieces text={text} steps={NO_STEPS} remarkPlugins={PLUGINS} foldHeadings="first-open" />
+                </div></CanvasCards.Provider>}
                 {form && <div ref={end}>{form}</div>}
             </div>
             {hasForm && below && <button type="button" className="desk-jump"
@@ -165,6 +172,7 @@ export function Desk() {
     const [cardSize, setCardSize] = useState<Size>(() => savedSizes()[MONITOR] ?? START);
     const [top, setTop] = useState<number | null>(null);  // Where a resize left the open card.
     const [sizing, setSizing] = useState(false);
+    const [menu, setMenu] = useState(false);  // A todo's status menu (Sutragana, TodoStatus.tsx) is open.
     const [cut, setCut] = useState(false);
     const [drafts, setDrafts] = useState<Record<string, string>>({});  // By card: a reply half written survives a newer answer.
     const [forms, setForms] = useState<Record<string, Filled | undefined>>({});  // By stamp: a newer answer asks other questions.
@@ -174,8 +182,10 @@ export function Desk() {
     useLayoutEffect(() => { latest.current = cards; }, [cards]);
 
     const channel = useRef<BroadcastChannel | null>(null);
+    const reload = useRef(() => {});
     const hear = useCallback((news: News) => {
-        if ('seen' in news) setSeen(news.seen);
+        if ('todos' in news) reload.current();
+        else if ('seen' in news) setSeen(news.seen);
         else if ('draft' in news) setDrafts((all) => ({ ...all, [news.draft]: news.text }));
         else if ('form' in news) setForms((all) => ({ ...all, [news.form]: news.filled }));
         else if ('gone' in news) setGone((all) => all.includes(news.gone) ? all : [...all, news.gone]);
@@ -205,6 +215,7 @@ export function Desk() {
     useEffect(() => {
         let timer = 0, last = '', ended = false;
         const poll = async () => {
+            clearTimeout(timer);
             const res = await send('/desk', { cache: 'no-store' });
             const text = res.ok ? await res.text().catch(() => last) : last;  // A restarting backend keeps the cards.
             if (ended) return;
@@ -212,11 +223,27 @@ export function Desk() {
                 last = text;
                 setReal(JSON.parse(text));
             }
+            clearTimeout(timer);  // A saved todo starts a poll of its own.
             timer = window.setTimeout(poll, POLL_MS);
         };
+        reload.current = () => void poll();
         void poll();
         return () => { ended = true; clearTimeout(timer); };
     }, []);
+    // Sutragana's todo code asks for a new tree after each write, and keeps its own mark on the box until the tree is drawn.
+    useEffect(() => { window.dispatchEvent(new CustomEvent(TREE_LOADED)); }, [real]);
+    useEffect(() => {
+        const saved = () => tell({ todos: true });
+        window.addEventListener('refreshTree', saved);
+        return () => window.removeEventListener('refreshTree', saved);
+    }, [tell]);
+    // The menu is not a part of the card. It may reach past the card's edge, and its filter needs the keyboard.
+    useEffect(() => {
+        const look = new MutationObserver(() => setMenu(!!document.querySelector('.status-menu')));
+        look.observe(document.body, { childList: true, subtree: true });
+        return () => look.disconnect();
+    }, []);
+    useEffect(() => { if (menu) shell?.postMessage({ type: 'type' }); }, [menu]);
 
     const shown = useMemo(() => cards.filter((c) => !gone.includes(stamp(c))), [cards, gone]);
     const laid = useMemo(() => piles(shown, size.h), [shown, size.h]);
@@ -228,10 +255,10 @@ export function Desk() {
 
     // Only the open card takes the mouse, so a closed card never blocks the scrollbar under it.
     // Its grips lie half outside it, and a resize may take the pointer anywhere on the panel.
-    const held = sizing ? null : box;
+    const whole = sizing || menu, held = whole ? null : box;
     useEffect(() => {
-        shell?.postMessage({ type: 'hot', box: sizing ? { x: 0, y: 0, ...size } : held && { x: held.x - GRIP, y: held.y - GRIP, w: held.w + 2 * GRIP, h: held.h + 2 * GRIP } });
-    }, [held, sizing, size]);
+        shell?.postMessage({ type: 'hot', box: whole ? { x: 0, y: 0, ...size } : held && { x: held.x - GRIP, y: held.y - GRIP, w: held.w + 2 * GRIP, h: held.h + 2 * GRIP } });
+    }, [held, whole, size]);
     const root = useGlass(look === 'glass', drawGlass);
     const selecting = useRef(false);
 
@@ -257,7 +284,7 @@ export function Desk() {
     const aim = useRef<{ key: string | null; timer: number }>({ key: null, timer: 0 });
     useLayoutEffect(() => {
         point.current = (p) => {
-            if (sizing || selecting.current) return;
+            if (whole || selecting.current) return;
             const key = cardAt(p, placed, open, box, size.w);
             // A card stays open while the user types in it, wherever the pointer goes.
             if (open && key !== open && document.hasFocus() && document.activeElement?.closest('.desk-form [contenteditable="true"]')) return;
@@ -269,7 +296,7 @@ export function Desk() {
             clearTimeout(aim.current.timer);
             aim.current = { key, timer: key === open ? 0 : window.setTimeout(() => show(key), key ? OPEN_MS : CLOSE_MS) };
         };
-    }, [placed, open, box, size.w, show, sizing, selecting]);
+    }, [placed, open, box, size.w, show, whole, selecting]);
     /** Draws every card in the look that the user chose. */
     const restyle = useRef<(next: Look) => void>(() => {});
     /** A closed card shows little of a look or its frost, so the newest one slides out for a moment. */

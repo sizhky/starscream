@@ -282,6 +282,19 @@ public final class Desk {
         return .json(["path": url.path])
     }
 
+    // MARK: Todos
+
+    /// A box or its status menu on a canvas card. Sutragana keeps the todo and runs its tick hooks, which can take a while.
+    private func todo(_ request: Request) throws -> Response {
+        let canvas = request.path.components(separatedBy: "/")[2]
+        let url = locked { events.first { $0.tool == "sutragana" && $0.session == canvas }?.url } ?? ""
+        guard let answer = sutragana.forward(request, project: request.headers["x-sutragana-project"] ?? "library", url: url, timeout: 60) else {
+            throw Refusal("Sutragana is not running. Open it to change a todo")
+        }
+        if request.method == "POST" { locked { canvasRead = .distantPast } }  // The next read shows the new box.
+        return answer
+    }
+
     // MARK: Routes
 
     func answer(_ request: Request) -> Response {
@@ -308,12 +321,13 @@ public final class Desk {
         default: break
         }
         // A script or a picture tag sends no header. A picture's name is its hash, so only a page that shows it knows it.
-        if request.method == "GET", request.path != "/desk" {
+        if request.method == "GET", request.path != "/desk", !request.path.hasPrefix("/canvases/") {
             if request.path.hasPrefix("/images/") { return try picture(request) }
             if request.path.hasPrefix("/extensions") { return sutragana.forward(request, project: "library") ?? .json([Row]()) }
             return try page(request.path)
         }
         guard request.headers["x-starscream-token"] == token else { throw Refusal("Only Starscream's own cards may do this", 403) }
+        if request.path.matches(#"\A/canvases/[\w-]+/todos/(transitions|done)\z"#) { return try todo(request) }
         switch (request.method, request.path) {
         case ("GET", "/desk"): return .json(cards())
         case ("DELETE", "/desk"): dismiss(request.query["tool"] ?? "", request.query["session"] ?? "", request.query["at"] ?? "")

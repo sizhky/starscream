@@ -271,8 +271,12 @@ html.desk-page body { background: transparent; }
 .desk-thread .answer { font-size: inherit; }
 .desk-thread .answer :is(h1, h2, h3, h4, h5, h6) { color: var(--desk-sub); font-family: var(--desk-head); font-weight: 600; }
 .desk-question { max-height: 6lh; margin-bottom: 12px; overflow-y: auto; color: var(--question); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* The desk only reads: a todo box here changes nothing. */
-.desk-thread .answer input { pointer-events: none; }
+/* Only a Sutragana answer can save a tick (Desk.tsx, Answer). */
+.desk-thread .answer:not([data-note-msg]) :is(input, .todo-gutter) { pointer-events: none; }
+/* The hover toolbar edits, copies and asks on the canvas. A card has the box and its status menu. */
+.desk-thread .todo-actions { display: none; }
+/* The panel is wider than the card, so the Undo toast would lie over another app. The line shows the countdown, and a second click undoes. */
+.grace-toast { display: none; }
 .desk-wants { margin: 0 0 8px; }
 
 /* Selected text copies itself, and a rainbow runs along its edge once (Copied.tsx). We draw the selection, so WebKit's own is clear there. */
