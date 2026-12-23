@@ -57,6 +57,7 @@ final class Panels {
     private var started = false
     private func follow() { panels.values.forEach { $0.follow() } }
     func tellLook() { panels.values.forEach { $0.tellLook() } }
+    func tellHeight() { panels.values.forEach { $0.tellHeight() } }
     func refrost() { panels.values.forEach { $0.refrost() } }
 
     /// When the settings window opened, or nil. Until it closes, the page shows test cards of every kind (web/samples.ts).
@@ -166,7 +167,8 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     func load() {
         var parts = URLComponents(url: desk.address, resolvingAgainstBaseURL: false)!
-        parts.queryItems = [URLQueryItem(name: "monitor", value: monitor), URLQueryItem(name: "look", value: Preferences.shared.look.rawValue)]
+        parts.queryItems = [URLQueryItem(name: "monitor", value: monitor), URLQueryItem(name: "look", value: Preferences.shared.look.rawValue),
+                            URLQueryItem(name: "height", value: String(Preferences.shared.closedHeight))]
         web.load(URLRequest(url: parts.url!, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
@@ -218,6 +220,7 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // MARK: Page
 
     func tellLook() { tell("look", Preferences.shared.look.rawValue) }
+    func tellHeight() { tell("height", Preferences.shared.closedHeight) }
     /// The page slides a card out to show the frost.
     func refrost() {
         glass.refrost()
@@ -239,6 +242,7 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         switch body["type"] as? String {
         case "ready":
             tellLook()
+            tellHeight()
             if Panels.shared.testing != nil { tellTests() }
         case "type":
             panel.makeKey()
