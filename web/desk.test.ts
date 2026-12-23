@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answersOf, bandFit, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
+import { answersOf, bandFit, cardAt, cardKey, cardQuestions, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
 import { outside, placedAt, type Pane } from './glass.ts';
 import { onDesk, samples } from './samples.ts';
 
@@ -25,12 +25,14 @@ test('a closed card shows a sixth of the screen height while there is room', () 
     }
 });
 
-test('a crowded edge makes the cards overlap, and all but the first show the same part', () => {
-    const many = Array.from({ length: 9 }, (_, i) => card(`s${i}`, `p${i % 2}`)), rest = restHeight(1400, 0.4);
-    const placed = piles(many, 1400, rest).flatMap((p) => p.cards), seen = placed.map((c) => Math.round(c.end - c.y));
-    assert.equal(rest, 560);
-    assert.equal(seen.shift(), rest);
-    assert.ok(new Set(seen).size === 1 && seen[0] < rest && placed.at(-1)!.end <= 1400);
+test('all closed cards have the same height, and none overlap, for any number of cards and projects', () => {
+    const rest = restHeight(1400, 0.4);
+    for (let n = 1; n <= 20; n++) for (const projects of [1, 2, 5]) {
+        const placed = piles(Array.from({ length: n }, (_, i) => card(`s${i}`, `p${i % projects}`)), 1400, rest).flatMap((p) => p.cards);
+        const heights = placed.map((c) => c.end - c.y);
+        assert.ok(Math.max(...heights) - Math.min(...heights) < 0.001 && heights[0] <= rest, `${n} cards, ${projects} projects`);
+        assert.ok(placed.every((c, i) => !i || c.y >= placed[i - 1].end - 0.001) && placed.at(-1)!.end <= 1400);
+    }
 });
 
 test('twenty cards in five projects fit a laptop screen, each with room for the pointer', () => {
@@ -72,10 +74,10 @@ test('the pointer keeps the card open on a grip that lies outside it', () => {
 
 test('a crowded band moves the sign beside the logo, so the question still shows', () => {
     const rest = restHeight(1400);
-    assert.deepEqual(bandFit(20, rest), { shows: 6, run: 0, logo: 'beside' });
-    assert.deepEqual(bandFit(103, 560), { shows: 89, run: 49, logo: 'beside' });
-    assert.equal(bandFit(rest, rest).logo, 'end');
-    assert.ok(bandFit(rest, rest).run > 130 && bandFit(restHeight(950), restHeight(950)).run > 60);
+    assert.deepEqual(bandFit(20), { shows: 4, run: 0, logo: 'beside' });
+    assert.deepEqual(bandFit(103), { shows: 87, run: 47, logo: 'beside' });
+    assert.equal(bandFit(rest).logo, 'end');
+    assert.ok(bandFit(rest).run > 130 && bandFit(restHeight(950)).run > 60);
 });
 
 test('the glow lies outside every glass card, also where two cards overlap', () => {
@@ -112,13 +114,6 @@ test('the heading says nothing twice', () => {
     assert.deepEqual(at('sup', 'sup', 'sutragana', 'Codex'), { title: 'sutragana', place: ['Codex'] });
     assert.deepEqual(at('Plan the search…', 'Plan the  search across snapshots', 'vyasa', 'Claude Code'), { title: 'vyasa', place: ['Claude Code'] });
     assert.deepEqual(at('Build', 'Why?', 'sutragana', 'Sutragana'), { title: 'Build', place: ['sutragana'] });
-});
-
-test('a closed glass card starts just under the card that covers it', () => {
-    assert.deepEqual(glassHeight(560, 120), { low: 148, under: 28 });
-    assert.deepEqual(glassHeight(200, 190), { low: 200, under: 10 });
-    assert.deepEqual(glassHeight(200, 260), { low: 200, under: 0 });
-    assert.deepEqual(glassHeight(200), { low: 200, under: 0 });
 });
 
 test('one outline runs around the lines of a paragraph, and another paragraph gets its own', () => {

@@ -157,7 +157,6 @@ html.desk-page body { background: transparent; }
   position: absolute;
   top: 0;
   right: 0;
-  height: var(--rest);
   border-radius: var(--desk-radius);
   transform-origin: 0 50%;
   transform: translate(calc(100% - var(--peek)), var(--y)) rotate(var(--tilt));
@@ -217,7 +216,6 @@ html.desk-page body { background: transparent; }
 .desk[data-look="glass"][data-shell] .desk-chip { border-color: transparent; }
 /* Clear glass over a dark app has nothing to bend, so in dark mode a sheen and a bright rim show the pane. */
 .desk[data-look="glass"][data-shell] .desk-paper {
-  clip-path: inset(var(--under) 0 0); /* The card on top would show this end of the card. */
   background: linear-gradient(155deg, light-dark(transparent, rgb(255 255 255 / 0.17)), light-dark(transparent, rgb(255 255 255 / 0.05)) 38%, light-dark(transparent, rgb(255 255 255 / 0.09)));
   box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.22)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.35));
 }
@@ -227,16 +225,14 @@ html.desk-page body { background: transparent; }
 .desk-band { position: relative; flex: none; width: var(--band); overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--kind); color: var(--desk-sign); }
 .desk[data-look="conversation"] .desk-band { border-radius: 999px; }
 .desk[data-look="cockpit"] .desk-band { clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
-/* Another card can cover the top of the band, so its parts go by its lower end. The sign lies at the top of the part in sight. */
+/* The parts of the band go by its lower end. */
 .desk-kind { position: absolute; bottom: calc(var(--shows) - 30px); left: calc(50% - 10px); width: 20px; height: 20px; stroke-width: 2.2; transition: bottom 0.34s var(--ease); }
 .desk-logo { position: absolute; bottom: 10px; left: calc(50% - 12px); width: 24px; height: 24px; }
 /* A short strip has the sign and the logo side by side, and the question in smaller letters above them. */
-.desk-band.short .desk-kind { bottom: 12px; left: 11px; width: 18px; height: 18px; }
-.desk-band.short .desk-logo { bottom: 12px; left: 35px; width: 18px; height: 18px; }
+.desk-band.short .desk-kind { bottom: min(12px, calc(50% - 9px)); left: 11px; width: 18px; height: 18px; }
+.desk-band.short .desk-logo { bottom: min(12px, calc(50% - 9px)); left: 35px; width: 18px; height: 18px; }
 .desk .desk-band.short span { top: calc(100% - 36px); font-size: var(--type-sm); line-height: 1.2; }
 .desk-band.short i { -webkit-line-clamp: 4; }
-/* The band of a covered glass card starts at the edge of the card on top, which would show its colour. */
-.desk[data-look="glass"] .desk-band { margin-top: max(0px, var(--under) - 6px); }
 /* The question reads from the bottom to the top. It starts above the logo, so the first words always show. */
 .desk-band span {
   position: absolute;
