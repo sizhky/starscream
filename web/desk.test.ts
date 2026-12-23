@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
+import { answersOf, bandFit, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
 import { outside, placedAt, type Pane } from './glass.ts';
 import { onDesk, samples } from './samples.ts';
 
@@ -68,19 +68,6 @@ test('the pointer keeps the card open on a grip that lies outside it', () => {
     const placed = piles([card('a', 'x')], 900)[0].cards, key = cardKey(placed[0].card), box = openBox(placed[0].y, 1000, 900);
     assert.equal(cardAt({ x: box.x - GRIP + 1, y: box.y + 50 }, placed, key, box, 1000), key);
     assert.equal(cardAt({ x: box.x - GRIP - 1, y: box.y + 50 }, placed, key, box, 1000), null);
-});
-
-test('neighbours pulse at different moments, also when a card lands between them', () => {
-    const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b));
-    const row = [beat()];
-    for (let i = 1; i < 8; i++) row.push(beat(row[i - 1]));
-    for (let i = 1; i < 8; i++) {
-        assert.ok(apart(row[i], row[i - 1]) > 0.15);
-        const between = beat(row[i - 1], row[i]);
-        assert.ok(apart(between, row[i - 1]) > 0.15 && apart(between, row[i]) > 0.15);
-    }
-    assert.ok(apart(beat(undefined, 0.1), 0.1) > 0.15);
-    assert.ok(apart(beat(0.3, 0.3), 0.3) > 0.4);
 });
 
 test('a crowded band moves the sign beside the logo, so the question still shows', () => {

@@ -147,6 +147,9 @@ html.desk-page body { background: transparent; }
 }
 .desk-chip span { overflow: hidden; text-overflow: ellipsis; }
 
+/* How far a glow runs behind the top one, in turns of the pulse. Registered, so it glides to its new value when a card comes or goes. */
+@property --lag { syntax: "<number>"; inherits: true; initial-value: 0; }
+
 /* A card and its glow are two elements in the same place, and they move alike. */
 .desk-card, .desk-glow {
   /* A dark model colour gives no light, so the glow keeps its hue and gets brighter. */
@@ -158,7 +161,7 @@ html.desk-page body { background: transparent; }
   border-radius: var(--desk-radius);
   transform-origin: 0 50%;
   transform: translate(calc(100% - var(--peek)), var(--y)) rotate(var(--tilt));
-  transition: transform 0.55s cubic-bezier(0.2, 1.25, 0.4, 1), height 0.34s var(--ease);
+  transition: transform 0.55s cubic-bezier(0.2, 1.25, 0.4, 1), height 0.34s var(--ease), --lag 1.2s ease-in-out;
 }
 .desk-card { --kind: var(--desk-done); font-size: var(--desk-size); }
 /* A new card spins in from outside the screen. */
@@ -171,14 +174,14 @@ html.desk-page body { background: transparent; }
 :is(.desk-card, .desk-glow).open.sizing { transition: none; }
 
 /* Only the glow shows the model. Each layer keeps one shadow and pulses its opacity, so a beat paints nothing again.
-   Every card pulses all the time, each at its own moment (Desk.tsx, timeBeats). The open card adds a larger, faster glow.
+   The pulses run down the desk as one wave: the lags of all cards fill one turn, so the wave leaves the last card as it reaches the first. The open card adds a larger, faster glow.
    The glows lie under all cards. Glass would still show them, so there glass.ts cuts the shape of every card out of this layer. */
 .desk-glows { position: absolute; inset: 0; pointer-events: none; }
 .desk-glow::before, .desk-glow::after { content: ""; position: absolute; inset: 0; border-radius: var(--desk-radius); pointer-events: none; }
 .desk-glow::before {
   box-shadow: 0 0 16px 4px var(--glow), 0 0 54px 15px color-mix(in srgb, var(--glow) 65%, transparent);
   animation: desk-breathe 2.4s ease-in-out infinite;
-  animation-delay: var(--beat);
+  animation-delay: calc((var(--lag) - 1) * 2.4s);
 }
 .desk-glow.open::before { animation-duration: 1.5s; animation-delay: 0s; }
 .desk-glow.open::after {
