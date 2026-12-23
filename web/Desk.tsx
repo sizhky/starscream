@@ -7,8 +7,10 @@ import { AnswerPieces, imageField, NO_STEPS } from '@sutragana/AnswerView.tsx';
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
-import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
+import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
+import { Copied, useCopyOnSelect } from './Copied.tsx';
+import { useGlass, type Pane } from './glass.ts';
 import { AlertIcon, QuestionIcon, ToolLogo } from './icons.tsx';
 import { ProseInput } from '@sutragana/LivePreviewEditor.tsx';
 import { detail, json, send, store, storedJson, viewProject } from '@sutragana/native.ts';
@@ -26,6 +28,10 @@ const TOOLS: Record<string, string> = { sutragana: 'Sutragana', 'claude-code': '
 
 type Shell = { webkit?: { messageHandlers?: { desk?: { postMessage: (m: unknown) => void } } } };
 const shell = (window as unknown as Shell).webkit?.messageHandlers?.desk;
+/** Only AppKit can bend and blur the apps behind the panel. */
+const drawGlass = shell && ((panes: Pane[]) => shell.postMessage({ type: 'glass', panes }));
+/** The panel seldom has the keyboard, and then WebKit refuses the page its clipboard. */
+const copyText = (text: string) => { if (shell) shell.postMessage({ type: 'copy', text }); else void navigator.clipboard?.writeText(text).catch(() => {}); };
 
 /** One action of the desk (StarscreamCore/Desk.swift); returns why it failed, or ''. */
 const act = async (path: 'open' | 'reply' | 'decide', body: object) => {
@@ -222,8 +228,9 @@ export function Desk() {
     useEffect(() => {
         shell?.postMessage({ type: 'hot', box: sizing ? { x: 0, y: 0, ...size } : held && { x: held.x - GRIP, y: held.y - GRIP, w: held.w + 2 * GRIP, h: held.h + 2 * GRIP } });
     }, [held, sizing, size]);
-    // Only AppKit can blur the apps behind the panel, so the app draws the glass of the open card.
-    useEffect(() => { shell?.postMessage({ type: 'glass', box: look === 'glass' ? box : null, card: open, sizing }); }, [look, box, open, sizing]);
+    const root = useGlass(look === 'glass', drawGlass);
+    const { marked, unmark, selecting } = useCopyOnSelect(copyText);
+    useEffect(unmark, [open, box, unmark]);
 
     /** Opens a card, or none. The card it closes was read, so it stops glowing; a question glows until it is answered. */
     const shownKey = useRef<string | null>(null);
@@ -247,7 +254,7 @@ export function Desk() {
     const aim = useRef<{ key: string | null; timer: number }>({ key: null, timer: 0 });
     useLayoutEffect(() => {
         point.current = (p) => {
-            if (sizing) return;
+            if (sizing || selecting.current) return;
             const key = cardAt(p, placed, open, box, size.w);
             // A card stays open while the user types in it, wherever the pointer goes.
             if (open && key !== open && document.hasFocus() && document.activeElement?.closest('.desk-form [contenteditable="true"]')) return;
@@ -259,7 +266,7 @@ export function Desk() {
             clearTimeout(aim.current.timer);
             aim.current = { key, timer: key === open ? 0 : window.setTimeout(() => show(key), key ? OPEN_MS : CLOSE_MS) };
         };
-    }, [placed, open, box, size.w, show, sizing]);
+    }, [placed, open, box, size.w, show, sizing, selecting]);
     /** Draws every card in the look that the user chose. A closed card shows little of a look, so the newest one slides out for a moment. */
     const restyle = useRef<(next: Look) => void>(() => {});
     useLayoutEffect(() => {
@@ -350,33 +357,28 @@ export function Desk() {
         if (card.ask || unsent.current(card)) void go().then((error) => setErrors((all) => ({ ...all, [stamp(card)]: error })));
         else void run(card, go);
     };
-    const clicked = (e: React.MouseEvent, card: DeskCard) => {
-        if ((e.target as Element).closest('button, a, summary, input, iframe, .desk-form, .desk-grip, .inline-code-target')) return;
-        if (String(window.getSelection())) return;  // Selecting text is not a click.
-        visit(card);
-    };
 
     return (
-        <div className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${restHeight(size.h)}px` } as React.CSSProperties}>
+        <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${restHeight(size.h)}px` } as React.CSSProperties}>
             {laid.map((pile) => (
-                <div key={pile.project} className="desk-chip" style={{ transform: `translateY(${pile.y}px)` }} title={pile.project}>
+                <div key={pile.project} className="desk-chip" data-pane={pile.project} style={{ transform: `translateY(${pile.y}px)` }} title={pile.project}>
                     {pile.project.slice(0, 2)} {pile.cards.length}
                 </div>
             ))}
-            {placed.map(({ card, y, end }, i) => {
+            {laid.flatMap((pile) => pile.cards.map((p, i) => ({ ...p, front: i === pile.cards.length - 1 }))).map(({ card, y, end, front }, i) => {
                 const key = cardKey(card), isOpen = key === open && !!box, error = errors[stamp(card)] ?? '', colour = card.colour || '#8a6a32';
                 const app = TOOLS[card.tool] ?? card.tool, head = heading(card, app);
                 const [word, Glyph] = error ? ['Action failed', AlertIcon] as const : KINDS[card.event];
-                const rest = restHeight(size.h), fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
+                const rest = restHeight(size.h), low = look === 'glass' ? glassHeight(end - y, rest, front) : undefined;
+                const fit = isOpen ? bandFit(box.h, box.h) : low ? bandFit(low, low) : bandFit(end - y, rest);
                 if (isOpen) viewProject(card.tool === 'sutragana' ? card.project_id || 'library' : 'starscream');  // Its images load from there, and an image the user pastes goes there.
                 return (
-                    <article key={key} data-event={error ? 'failed' : card.event} aria-label={`${card.project}, ${card.title}: ${word}`}
-                        className={`desk-card${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}${!error && seen.includes(stamp(card)) ? ' seen' : ''}${card.can.includes('open') ? ' opens' : ''}`}
-                        onClick={(e) => clicked(e, card)}
+                    <article key={key} data-pane={key} data-event={error ? 'failed' : card.event} aria-label={`${card.project}, ${card.title}: ${word}`}
+                        className={`desk-card${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}${!error && seen.includes(stamp(card)) ? ' seen' : ''}`}
                         style={{
                             '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': colour, '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`,
                             // The open card lies under the others, so its bigger glow does not wash out their bands.
-                            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : undefined, zIndex: isOpen ? 0 : i + 1,
+                            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : low, zIndex: isOpen ? 0 : i + 1,
                         } as React.CSSProperties}>
                         <div className="desk-paper">
                             <Band word={word} Glyph={Glyph} question={card.question} tool={card.tool} app={app} fit={fit} onCut={isOpen ? setCut : undefined} />
@@ -398,6 +400,7 @@ export function Desk() {
                         </div>
                         {isOpen && EDGES.map((edge) => <div key={edge} className="desk-grip" data-edge={edge} title="Drag to resize every card. Double-click to reset."
                             onPointerDown={(e) => resize(e, edge)} onDoubleClick={() => { setTop(null); saveSize(START); }} />)}
+                        {isOpen && marked && <Copied key={marked.n} marked={marked} onEnd={unmark} />}
                         {isOpen && sizing && <output className="desk-size">{Math.round(box.w)} × {Math.round(box.h)}</output>}
                     </article>
                 );

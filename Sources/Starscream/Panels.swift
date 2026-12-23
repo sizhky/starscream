@@ -24,6 +24,10 @@ final class CardWebView: WKWebView {
 /// A borderless panel refuses the keyboard. This one takes it when the user clicks a field, and the app in front stays in front.
 final class CardWindow: NSPanel {
     override var canBecomeKey: Bool { true }
+
+    /// AppKit dulls Liquid Glass (no lens, no colour) in a window that is not in front, and this panel almost never is.
+    /// The name is private to AppKit. If it changes, the glass only looks dull again.
+    @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
 }
 
 /// One panel on each chosen monitor.
@@ -107,10 +111,7 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     private let panel = CardWindow(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private let web: CardWebView
-    /// Liquid Glass under the page, at the open card. A web page cannot sample the apps behind the panel.
-    private let glass = NSGlassEffectView()
-    /// The card the glass lies under, or nil while no card needs it.
-    private var glassCard: String?
+    private let glass = GlassHost()
     /// The page keeps one card size per monitor.
     private let monitor: String
     /// The open card in page points, or nil. Only there does the panel take the mouse.
@@ -140,10 +141,9 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
-        glass.cornerRadius = 28  // web/desk.css, --desk-radius of the glass look
-        glass.isHidden = true
         let content = NSView()
         web.autoresizingMask = [.width, .height]
+        glass.autoresizingMask = [.width, .height]
         content.addSubview(glass)
         content.addSubview(web)
         panel.contentView = content
@@ -205,30 +205,6 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     func tellLook() { tell("look", Preferences.shared.look.rawValue) }
 
-    /// Puts the glass under the open card. Under a new card it fades in while the page's own paper fades out (desk.css); a resize follows at once.
-    private func placeGlass(_ box: CGRect?, card: String?, sizing: Bool) {
-        guard let box, let card else {
-            glass.isHidden = true
-            glassCard = nil
-            return
-        }
-        let height = panel.contentView?.bounds.height ?? 0
-        let frame = NSRect(x: box.minX, y: height - box.maxY, width: box.width, height: box.height)
-        let isNew = card != glassCard
-        glassCard = card
-        if isNew {
-            glass.frame = frame
-            glass.alphaValue = 0
-            glass.isHidden = false
-        }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = sizing ? 0 : 0.34
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1)
-            glass.animator().alphaValue = 1
-            if !isNew { glass.animator().frame = frame }
-        }
-    }
-
     private static func rect(_ box: Any?) -> CGRect? {
         (box as? [String: Double]).map { CGRect(x: $0["x"] ?? 0, y: $0["y"] ?? 0, width: $0["w"] ?? 0, height: $0["h"] ?? 0) }
     }
@@ -249,14 +225,18 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             hot = Self.rect(body["box"])
             follow()
             if hot == nil { releaseKeys() }
-        case "glass": placeGlass(Self.rect(body["box"]), card: body["card"] as? String, sizing: body["sizing"] as? Bool == true)
+        case "glass": glass.show((body["panes"] as? [Any] ?? []).compactMap(Pane.init))
+        case "copy":
+            guard let text = body["text"] as? String, !text.isEmpty else { break }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
         default: break
         }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         hot = nil
-        placeGlass(nil, card: nil, sizing: false)
+        glass.show([])
     }
 
     /// WebKit ends the page's process when memory runs out, and the cards would stay away until a restart.

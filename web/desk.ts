@@ -107,6 +107,31 @@ export function bandFit(seen: number, height: number): { shows: number; run: num
     return { shows, run: run < 30 ? 0 : run, logo };
 }
 
+/** The height of a closed glass card of which `seen` px are in sight. Glass shows what lies under it, so these cards lie one below the other. */
+export const glassHeight = (seen: number, rest: number, front: boolean) => Math.round(Math.min(rest, Math.max(34, front ? seen : seen - 8)));
+
+/** One box per line of selected text, 3 px larger than the text and inside `clip`. Lines of one paragraph touch, so one outline runs around them. */
+export function outline(rects: Box[], clip: Box): Box[] {
+    const lines: Box[] = [];
+    for (const r of rects.filter((x) => x.w > 0 && x.h > 0).sort((a, b) => a.y - b.y || a.x - b.x)) {
+        const line = lines.at(-1), mid = r.y + r.h / 2;
+        if (!line || mid > line.y + line.h || mid < line.y) { lines.push({ ...r }); continue; }
+        const right = Math.max(line.x + line.w, r.x + r.w), bottom = Math.max(line.y + line.h, r.y + r.h);
+        line.x = Math.min(line.x, r.x);
+        line.w = right - line.x;
+        line.h = bottom - line.y;
+    }
+    lines.forEach((line, i) => {
+        const next = lines[i + 1], gap = next ? next.y - line.y - line.h : Infinity;
+        if (gap < line.h * 0.9) line.h += Math.max(0, gap);
+    });
+    return lines.flatMap((l) => {
+        const x = Math.max(clip.x, l.x - 3), y = Math.max(clip.y, l.y - 3);
+        const w = Math.min(clip.x + clip.w, l.x + l.w + 3) - x, h = Math.min(clip.y + clip.h, l.y + l.h + 3) - y;
+        return w > 0 && h > 0 ? [{ x, y, w, h }] : [];
+    });
+}
+
 /** When a new card pulses, 0..1 of a beat: a step after the card above it, or midway in the wider gap between its two neighbours. */
 export function beat(above?: number, below?: number): number {
     const turn = (x: number) => ((x % 1) + 1) % 1, STEP = 0.2;
