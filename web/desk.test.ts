@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
 import { placedAt } from './glass.ts';
+import { samples } from './samples.ts';
 
 const card = (session: string, project: string, at = '1'): DeskCard =>
     ({ tool: 'sutragana', session, project, turn: 't', at, title: session, question: 'q', answer: 'a', model: 'opus', colour: '#9a244f', event: 'completed', can: ['open', 'reply'] });
@@ -118,15 +119,32 @@ test('closed glass cards of a pile never lie on each other, and stay in reach on
     assert.equal(glassHeight(12, rest, false), 34);
 });
 
-test('a selection gets one box per line, joined within a paragraph and cut at the scroller', () => {
-    const clip = { x: 0, y: 0, w: 300, h: 100 };
-    const boxes = outline([{ x: 50, y: 10, w: 40, h: 16 }, { x: 90, y: 11, w: 60, h: 14 }, { x: 10, y: 34, w: 80, h: 16 }, { x: 10, y: 90, w: 80, h: 16 }], clip);
-    assert.equal(boxes.length, 3);
-    assert.deepEqual(boxes[0], { x: 47, y: 7, w: 106, h: 30 });
-    assert.ok(boxes[0].y + boxes[0].h >= boxes[1].y);
-    assert.ok(boxes[1].y + boxes[1].h < boxes[2].y);
-    assert.equal(boxes[2].y + boxes[2].h, 100);
-    assert.deepEqual(outline([{ x: 10, y: 200, w: 80, h: 16 }], clip), []);
+test('one outline runs around the lines of a paragraph, and another paragraph gets its own', () => {
+    const line = (x: number, y: number, w: number) => ({ x, y, w, h: 16 });
+    const starts = (d: string) => d.split('M').length - 1;
+    assert.equal(outline([]), '');
+    assert.equal(starts(outline([line(50, 10, 40), { x: 90, y: 11, w: 60, h: 14 }])), 1);  // Two pieces of one line.
+    assert.equal(starts(outline([line(50, 10, 100), line(10, 34, 80)])), 1);
+    assert.equal(starts(outline([line(50, 10, 100), line(10, 90, 80)])), 2);
+    assert.equal(starts(outline([line(200, 10, 50), line(10, 34, 80)])), 2);  // Joined lines without a shared part would cross.
+    const all = outline([line(50, 10, 100), line(10, 34, 80)]).match(/-?[\d.]+/g)!.map(Number);
+    const xs = all.filter((_, i) => i % 2 === 0), ys = all.filter((_, i) => i % 2);
+    assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [7, 153, 7, 53]);
+});
+
+test('the test cards cover every client, event and way to answer', () => {
+    const cards = samples('5'), has = (is: (c: DeskCard) => unknown) => assert.ok(cards.some(is), String(is));
+    assert.deepEqual([...new Set(cards.map((c) => c.tool))].sort(), ['claude-code', 'claude-desktop', 'codex', 'codex-desktop', 'sutragana']);
+    assert.deepEqual([...new Set(cards.map((c) => c.event))].sort(), ['completed', 'failed', 'input_needed']);
+    has((c) => c.ask?.questions?.some((q) => q.multiSelect));
+    has((c) => c.ask?.name);
+    has((c) => c.event === 'input_needed' && !c.ask);
+    has((c) => c.can.includes('draft'));
+    has((c) => c.can.length === 1 && !c.ask);
+    has((c) => c.read);
+    assert.ok(cards.every((c) => c.sample && c.at <= cards[0].at));
+    assert.equal(new Set(cards.map(cardKey)).size, cards.length);
+    assert.notEqual(stamp(cards[0]), stamp(samples('6')[0]));
 });
 
 test('a pane follows the turn of its card', () => {

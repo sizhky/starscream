@@ -11,6 +11,8 @@ export type DeskCard = {
     ask?: { id: string; name?: string; text?: string; questions?: AskedQuestion[] };
     /** Only a Sutragana card has these: its project id, and whether the turn has a reply already. */
     project_id?: string; replied?: boolean;
+    /** Only a test card has these (samples.ts). */
+    sample?: true; read?: boolean;
 };
 type AskedQuestion = { question: string; header?: string; options?: { label: string; description?: string }[]; multiSelect?: boolean };
 
@@ -110,26 +112,48 @@ export function bandFit(seen: number, height: number): { shows: number; run: num
 /** The height of a closed glass card of which `seen` px are in sight. Glass shows what lies under it, so these cards lie one below the other. */
 export const glassHeight = (seen: number, rest: number, front: boolean) => Math.round(Math.min(rest, Math.max(34, front ? seen : seen - 8)));
 
-/** One box per line of selected text, 3 px larger than the text and inside `clip`. Lines of one paragraph touch, so one outline runs around them. */
-export function outline(rects: Box[], clip: Box): Box[] {
+/** The outline of selected text as one SVG path. The lines of a paragraph touch and share an outline; it runs 3 px outside the text. */
+export function outline(rects: Box[]): string {
     const lines: Box[] = [];
     for (const r of rects.filter((x) => x.w > 0 && x.h > 0).sort((a, b) => a.y - b.y || a.x - b.x)) {
         const line = lines.at(-1), mid = r.y + r.h / 2;
         if (!line || mid > line.y + line.h || mid < line.y) { lines.push({ ...r }); continue; }
         const right = Math.max(line.x + line.w, r.x + r.w), bottom = Math.max(line.y + line.h, r.y + r.h);
         line.x = Math.min(line.x, r.x);
+        line.y = Math.min(line.y, r.y);
         line.w = right - line.x;
         line.h = bottom - line.y;
     }
-    lines.forEach((line, i) => {
-        const next = lines[i + 1], gap = next ? next.y - line.y - line.h : Infinity;
-        if (gap < line.h * 0.9) line.h += Math.max(0, gap);
-    });
-    return lines.flatMap((l) => {
-        const x = Math.max(clip.x, l.x - 3), y = Math.max(clip.y, l.y - 3);
-        const w = Math.min(clip.x + clip.w, l.x + l.w + 3) - x, h = Math.min(clip.y + clip.h, l.y + l.h + 3) - y;
-        return w > 0 && h > 0 ? [{ x, y, w, h }] : [];
-    });
+    const blocks: Box[][] = [];
+    for (const l of lines) {
+        const line = { x: l.x - 3, y: l.y - 3, w: l.w + 6, h: l.h + 6 }, above = blocks.at(-1)?.at(-1);
+        const joins = above && line.y - above.y - above.h < l.h * 0.9 - 6 && line.x < above.x + above.w && above.x < line.x + line.w;
+        if (!joins) { blocks.push([line]); continue; }
+        // Two lines meet halfway, so they neither overlap nor leave a gap.
+        const meet = (above.y + above.h + line.y) / 2;
+        above.h = meet - above.y;
+        line.h += line.y - meet;
+        line.y = meet;
+        blocks.at(-1)!.push(line);
+    }
+    return blocks.map((block) => rounded([
+        ...block.flatMap((b) => [[b.x + b.w, b.y], [b.x + b.w, b.y + b.h]]),
+        ...[...block].reverse().flatMap((b) => [[b.x, b.y + b.h], [b.x, b.y]]),
+    ])).join('');
+}
+
+/** A closed path through the points, with corners of at most 6 px. */
+function rounded(points: number[][]): string {
+    const same = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5;
+    const at = points.filter((p, i) => !same(p, points.at(i - 1)!));
+    const n = (x: number) => +x.toFixed(2);
+    return at.map((p, i) => {
+        const near = (q: number[]) => {
+            const far = Math.hypot(q[0] - p[0], q[1] - p[1]), r = Math.min(6, far / 2) / far;
+            return `${n(p[0] + (q[0] - p[0]) * r)} ${n(p[1] + (q[1] - p[1]) * r)}`;
+        };
+        return `${i ? 'L' : 'M'}${near(at.at(i - 1)!)}Q${n(p[0])} ${n(p[1])} ${near(at[(i + 1) % at.length])}`;
+    }).join('') + 'Z';
 }
 
 /** When a new card pulses, 0..1 of a beat: a step after the card above it, or midway in the wider gap between its two neighbours. */

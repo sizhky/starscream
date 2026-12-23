@@ -3,7 +3,7 @@ import ServiceManagement
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem!
     private var settings: NSWindow?
 
@@ -59,11 +59,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = "Starscream Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             settings = window
         }
         Preferences.shared.refresh()
         NSApp.activate(ignoringOtherApps: true)
         settings?.makeKeyAndOrderFront(nil)
+        Panels.shared.test(true)
     }
+
+    func windowWillClose(_ notification: Notification) { Panels.shared.test(false) }
 }
