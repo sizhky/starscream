@@ -12,7 +12,7 @@ import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
 import { Selected } from './Copied.tsx';
 import { useGlass, type Pane } from './glass.ts';
 import { AlertIcon, QuestionIcon, ToolLogo } from './icons.tsx';
-import { sampleAct, samples } from './samples.ts';
+import { onDesk, sampleAct, samples } from './samples.ts';
 import { ProseInput } from '@sutragana/LivePreviewEditor.tsx';
 import { TREE_LOADED } from '@sutragana/Notes.tsx';
 import { detail, json, send, store, storedJson, viewProject } from '@sutragana/native.ts';
@@ -246,7 +246,7 @@ export function Desk() {
     }, []);
     useEffect(() => { if (menu) shell?.postMessage({ type: 'type' }); }, [menu]);
 
-    const shown = useMemo(() => cards.filter((c) => !gone.includes(stamp(c))), [cards, gone]);
+    const shown = useMemo(() => onDesk(cards, gone), [cards, gone]);
     const rest = restHeight(size.h, share);
     const laid = useMemo(() => piles(shown, size.h, rest), [shown, size.h, rest]);
     const placed = useMemo(() => laid.flatMap((p) => p.cards), [laid]);

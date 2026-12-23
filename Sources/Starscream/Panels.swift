@@ -60,7 +60,7 @@ final class Panels {
     func tellHeight() { panels.values.forEach { $0.tellHeight() } }
     func refrost() { panels.values.forEach { $0.refrost() } }
 
-    /// When the settings window opened, or nil. Until it closes, the page shows test cards of every kind (web/samples.ts).
+    /// When the settings window opened, or nil. Until it closes, the page shows test cards (web/samples.ts).
     private(set) var testing: String?
     private var watch: Timer?
 

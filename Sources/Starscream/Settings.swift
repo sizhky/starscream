@@ -111,7 +111,7 @@ struct SettingsView: View {
                 }
                 Slider(value: $preferences.closedHeight, in: 0.08...0.4) { Text("Closed card height") } minimumValueLabel: { Text("Short") } maximumValueLabel: { Text("Tall") }
             } header: { Text("Cards") } footer: {
-                Text("Test cards of every kind are on the screen edge while this window is open. They reach no app. Open this window again to bring back the ones you used.")
+                Text("Three test cards are on the screen edge while this window is open. Clear one to see the next of seven kinds. They reach no app. Open this window again to start over.")
             }
             Section("Monitors") {
                 Toggle("All monitors", isOn: Binding(
