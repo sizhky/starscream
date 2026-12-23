@@ -462,11 +462,15 @@ export function Desk() {
                 );
             })}
             {/* After the cards, so that the glass of a chip lies on theirs. */}
-            {laid.map((pile) => (
-                <div key={pile.project} className="desk-chip" data-pane={pile.project} style={{ transform: `translateY(${pile.y}px)` }} title={pile.project}>
-                    {pile.project.slice(0, 2)} {pile.cards.length}
-                </div>
-            ))}
+            {laid.map((pile) => {
+                // A long name would lie on the words of the open card, so beside that card it ends at the card's edge.
+                const beside = box && pile.y < box.y + box.h && pile.y + 20 > box.y;
+                return (
+                    <div key={pile.project} className="desk-chip" data-pane={pile.project} style={{ transform: `translateY(${pile.y}px)`, maxWidth: beside ? size.w - box.x - box.w - 4 : undefined }} title={pile.project}>
+                        <span>{pile.project}</span> {pile.cards.length}
+                    </div>
+                );
+            })}
             <Selected copy={copyText} selecting={selecting} />
         </div>
     );
