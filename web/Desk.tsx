@@ -7,7 +7,7 @@ import { AnswerPieces, CanvasCards, imageField, NO_STEPS } from '@sutragana/Answ
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
-import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, closedHeight, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
+import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
 import { Selected } from './Copied.tsx';
 import { useGlass, type Pane } from './glass.ts';
@@ -247,7 +247,7 @@ export function Desk() {
     useEffect(() => { if (menu) shell?.postMessage({ type: 'type' }); }, [menu]);
 
     const shown = useMemo(() => cards.filter((c) => !gone.includes(stamp(c))), [cards, gone]);
-    const rest = useMemo(() => closedHeight(shown, size.h, share), [shown, size.h, share]);
+    const rest = restHeight(size.h, share);
     const laid = useMemo(() => piles(shown, size.h, rest), [shown, size.h, rest]);
     const placed = useMemo(() => laid.flatMap((p) => p.cards), [laid]);
     const timed = useMemo(() => timeBeats(placed), [placed]);
@@ -413,25 +413,21 @@ export function Desk() {
 
     return (
         <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${rest}px` } as React.CSSProperties}>
-            {laid.map((pile) => (
-                <div key={pile.project} className="desk-chip" data-pane={pile.project} style={{ transform: `translateY(${pile.y}px)` }} title={pile.project}>
-                    {pile.project.slice(0, 2)} {pile.cards.length}
-                </div>
-            ))}
-            {laid.flatMap((pile) => pile.cards.map((p, i) => ({ ...p, front: i === pile.cards.length - 1 }))).map(({ card, y, end, front }, i) => {
+            {placed.map(({ card, y, end }, i) => {
                 const key = cardKey(card), isOpen = key === open && !!box, error = errors[stamp(card)] ?? '', colour = card.colour || '#8a6a32';
                 const app = TOOLS[card.tool] ?? card.tool, head = heading(card, app);
                 const [word, Glyph] = error ? ['Action failed', AlertIcon] as const : KINDS[card.event];
-                const low = look === 'glass' ? glassHeight(end - y, rest, front) : undefined;
-                const fit = isOpen ? bandFit(box.h, box.h) : low ? bandFit(low, low) : bandFit(end - y, rest);
+                const over = placed.slice(i + 1).find((p) => p !== opened);  // The card that covers this one.
+                const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && over.y - y) : undefined;
+                const fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
                 if (isOpen) viewProject(card.tool === 'sutragana' ? card.project_id || 'library' : 'starscream');  // Its images load from there, and an image the user pastes goes there.
                 return (
                     <article key={key} data-pane={key} data-event={error ? 'failed' : card.event} aria-label={`${card.project}, ${card.title}: ${word}`}
                         className={`desk-card${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}${!error && (card.read || seen.includes(stamp(card))) ? ' seen' : ''}`}
                         style={{
-                            '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': colour, '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`,
+                            '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': colour, '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
                             // The open card lies under the others, so its bigger glow does not wash out their bands.
-                            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : low, zIndex: isOpen ? 0 : i + 1,
+                            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : i + 1,
                         } as React.CSSProperties}>
                         <div className="desk-paper">
                             <Band word={word} Glyph={Glyph} question={card.question} tool={card.tool} app={app} fit={fit} onCut={isOpen ? setCut : undefined} />
@@ -457,6 +453,12 @@ export function Desk() {
                     </article>
                 );
             })}
+            {/* After the cards, so that the glass of a chip lies on theirs. */}
+            {laid.map((pile) => (
+                <div key={pile.project} className="desk-chip" data-pane={pile.project} style={{ transform: `translateY(${pile.y}px)` }} title={pile.project}>
+                    {pile.project.slice(0, 2)} {pile.cards.length}
+                </div>
+            ))}
             <Selected copy={copyText} selecting={selecting} />
         </div>
     );

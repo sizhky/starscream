@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, closedHeight, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
+import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
 import { placedAt } from './glass.ts';
 import { samples } from './samples.ts';
 
@@ -25,13 +25,12 @@ test('a closed card shows a sixth of the screen height while there is room', () 
     }
 });
 
-test('the chosen height applies while there is room, and a crowded edge shortens all cards alike', () => {
-    const few = [card('a', 'x')], many = Array.from({ length: 7 }, (_, i) => card(`s${i}`, 'x'));
-    assert.equal(closedHeight(few, 1400, 0.3), 420);
-    assert.equal(closedHeight(many, 1400, 0.1), 140);
-    const rest = closedHeight(many, 1400, 0.4), [pile] = piles(many, 1400, rest);
-    const seen = pile.cards.map((c) => c.end - c.y);
-    assert.ok(rest < 560 && pile.cards.at(-1)!.end <= 1400 && Math.min(...seen) >= 0.84 * Math.max(...seen));
+test('a crowded edge makes the cards overlap, and all but the lowest show the same part', () => {
+    const many = Array.from({ length: 9 }, (_, i) => card(`s${i}`, `p${i % 2}`)), rest = restHeight(1400, 0.4);
+    const placed = piles(many, 1400, rest).flatMap((p) => p.cards), seen = placed.map((c) => Math.round(c.end - c.y));
+    assert.equal(rest, 560);
+    assert.equal(seen.pop(), rest);
+    assert.ok(new Set(seen).size === 1 && seen[0] < rest && placed.at(-1)!.end <= 1400);
 });
 
 test('twenty cards in five projects fit a laptop screen, each with room for the pointer', () => {
@@ -120,12 +119,11 @@ test('the heading says nothing twice', () => {
     assert.deepEqual(at('Build', 'Why?', 'sutragana', 'Sutragana'), { title: 'Build', place: ['sutragana'] });
 });
 
-test('closed glass cards of a pile never lie on each other, and stay in reach on a crowded edge', () => {
-    const [pile] = piles([card('a', 'x'), card('b', 'x'), card('c', 'x')], 900), rest = restHeight(900);
-    const heights = pile.cards.map((c, i) => glassHeight(c.end - c.y, rest, i === 2));
-    pile.cards.slice(1).forEach((c, i) => assert.ok(pile.cards[i].y + heights[i] < c.y));
-    assert.equal(heights[2], rest);
-    assert.equal(glassHeight(12, rest, false), 34);
+test('a closed glass card ends just under the card that covers it', () => {
+    assert.deepEqual(glassHeight(560, 120), { low: 148, under: 28 });
+    assert.deepEqual(glassHeight(200, 190), { low: 200, under: 10 });
+    assert.deepEqual(glassHeight(200, 260), { low: 200, under: 0 });
+    assert.deepEqual(glassHeight(200), { low: 200, under: 0 });
 });
 
 test('one outline runs around the lines of a paragraph, and another paragraph gets its own', () => {
