@@ -42,8 +42,8 @@ export const START: Size = { w: 500, h: 640 };
 const LEAST: Size = { w: 320, h: 260 };
 // SIDE is the gap right of an open card plus the room its glow needs on the left.
 const CHIP = 26, GAP = 20, TOP = 14, EDGE = 12, RIGHT = 16, SIDE = RIGHT + 56;
-/** What the sign and the logo take from the ends of the band, margins included. */
-const SIGN = 36, LOGO = 40;
+/** What the sign and the logo take from the ends of the band, margins included. A question shorter than SHORT says too little. */
+const SIGN = 36, LOGO = 40, SHORT = 90;
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(Math.max(low, high), x));
 
@@ -107,12 +107,13 @@ export function resizeBox(box: Box, edge: Edge, dx: number, dy: number, width: n
 }
 
 /** The band of a card of which `seen` of its `height` px are in sight: how much of it `shows`, how long its turned question may `run`,
- *  and whether the `logo` fits. On a crowded edge the question gets shorter first, then the logo goes; the sign always stays. */
-export function bandFit(seen: number, height: number): { shows: number; run: number; logo: boolean } {
+ *  and where the `logo` lies. On a crowded edge the logo moves up beside the sign, so the question keeps the room; the sign always stays. */
+export function bandFit(seen: number, height: number): { shows: number; run: number; logo: 'end' | 'beside' | null } {
     // The tilted card that covers this one reaches up to 6 px above its own top.
-    const shows = Math.round(seen >= height ? height - 2 * INSET : seen - INSET - 6), logo = shows >= SIGN + LOGO;
-    const run = logo ? shows - SIGN - LOGO : 0;
-    return { shows, run: run < 30 ? 0 : run, logo };
+    const shows = Math.round(seen >= height ? height - 2 * INSET : seen - INSET - 6), long = shows - SIGN - LOGO;
+    if (long >= SHORT) return { shows, run: long, logo: 'end' };
+    const run = shows - SIGN - 4;
+    return { shows, run: run < 28 ? 0 : run, logo: shows >= SIGN ? 'beside' : null };
 }
 
 /** A closed glass card ends just under the card that covers it, `next` px below its top, because glass shows what lies under it.

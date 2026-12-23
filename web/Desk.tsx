@@ -97,7 +97,7 @@ function Band({ word, Glyph, question, tool, app, fit: { run, logo }, onCut }: {
 }) {
     const words = useRef<HTMLElement>(null);
     useLayoutEffect(() => { const el = words.current; if (el) onCut?.(el.scrollHeight > el.clientHeight + 2); }, [question, run, onCut]);
-    return <div className="desk-band" title={word}><Glyph className="desk-kind" /><span style={{ width: run }}><i ref={words}>{question}</i></span>
+    return <div className={`desk-band${logo === 'beside' ? ' short' : ''}`} title={word}><Glyph className="desk-kind" /><span style={{ width: run }}><i ref={words}>{question}</i></span>
         {logo && <ToolLogo tool={tool} className="desk-logo" role="img" aria-label={app} />}</div>;
 }
 
@@ -411,24 +411,32 @@ export function Desk() {
         else void run(card, go);
     };
 
+    const lying = placed.map(({ card, y, end }, i) => {
+        const key = cardKey(card), isOpen = key === open && !!box;
+        const over = placed.slice(i + 1).find((p) => p !== opened);  // The card that covers this one.
+        const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && over.y - y) : undefined;
+        const fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
+        const style = {
+            '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
+            // The open card lies under the others, so it does not cover their bands.
+            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : i + 1,
+        } as React.CSSProperties;
+        return { card, key, isOpen, fit, style, state: `${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}` };
+    });
+
     return (
         <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${rest}px` } as React.CSSProperties}>
-            {placed.map(({ card, y, end }, i) => {
-                const key = cardKey(card), isOpen = key === open && !!box, error = errors[stamp(card)] ?? '', colour = card.colour || '#8a6a32';
+            {/* Every glow lies under every card, so none falls on a neighbour. */}
+            <div className="desk-glows">{lying.map(({ key, state, style }) => <div key={key} className={`desk-glow${state}`} style={style} />)}</div>
+            {lying.map(({ card, key, isOpen, fit, style, state }) => {
+                const error = errors[stamp(card)] ?? '';
                 const app = TOOLS[card.tool] ?? card.tool, head = heading(card, app);
                 const [word, Glyph] = error ? ['Action failed', AlertIcon] as const : KINDS[card.event];
-                const over = placed.slice(i + 1).find((p) => p !== opened);  // The card that covers this one.
-                const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && over.y - y) : undefined;
-                const fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
                 if (isOpen) viewProject(card.tool === 'sutragana' ? card.project_id || 'library' : 'starscream');  // Its images load from there, and an image the user pastes goes there.
                 return (
                     <article key={key} data-pane={key} data-event={error ? 'failed' : card.event} aria-label={`${card.project}, ${card.title}: ${word}`}
-                        className={`desk-card${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}${!error && (card.read || seen.includes(stamp(card))) ? ' seen' : ''}`}
-                        style={{
-                            '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': colour, '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
-                            // The open card lies under the others, so its bigger glow does not wash out their bands.
-                            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : i + 1,
-                        } as React.CSSProperties}>
+                        className={`desk-card${state}${!error && (card.read || seen.includes(stamp(card))) ? ' seen' : ''}`}
+                        style={style}>
                         <div className="desk-paper">
                             <Band word={word} Glyph={Glyph} question={card.question} tool={card.tool} app={app} fit={fit} onCut={isOpen ? setCut : undefined} />
                             {isOpen && <div className="desk-sheet">
@@ -449,7 +457,7 @@ export function Desk() {
                         </div>
                         {isOpen && EDGES.map((edge) => <div key={edge} className="desk-grip" data-edge={edge} title="Drag to resize every card. Double-click to reset."
                             onPointerDown={(e) => resize(e, edge)} onDoubleClick={() => { setTop(null); saveSize(START); }} />)}
-                        {isOpen && sizing && <output className="desk-size">{Math.round(box.w)} × {Math.round(box.h)}</output>}
+                        {isOpen && sizing && box && <output className="desk-size">{Math.round(box.w)} × {Math.round(box.h)}</output>}
                     </article>
                 );
             })}
