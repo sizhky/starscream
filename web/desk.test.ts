@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, GRIP, heading, lean, LOOKS, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
+import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
+import { placedAt } from './glass.ts';
 
 const card = (session: string, project: string, at = '1'): DeskCard =>
     ({ tool: 'sutragana', session, project, turn: 't', at, title: session, question: 'q', answer: 'a', model: 'opus', colour: '#9a244f', event: 'completed', can: ['open', 'reply'] });
@@ -107,4 +108,28 @@ test('the heading says nothing twice', () => {
     assert.deepEqual(at('sup', 'sup', 'sutragana', 'Codex'), { title: 'sutragana', place: ['Codex'] });
     assert.deepEqual(at('Plan the search…', 'Plan the  search across snapshots', 'vyasa', 'Claude Code'), { title: 'vyasa', place: ['Claude Code'] });
     assert.deepEqual(at('Build', 'Why?', 'sutragana', 'Sutragana'), { title: 'Build', place: ['sutragana'] });
+});
+
+test('closed glass cards of a pile never lie on each other, and stay in reach on a crowded edge', () => {
+    const [pile] = piles([card('a', 'x'), card('b', 'x'), card('c', 'x')], 900), rest = restHeight(900);
+    const heights = pile.cards.map((c, i) => glassHeight(c.end - c.y, rest, i === 2));
+    pile.cards.slice(1).forEach((c, i) => assert.ok(pile.cards[i].y + heights[i] < c.y));
+    assert.equal(heights[2], rest);
+    assert.equal(glassHeight(12, rest, false), 34);
+});
+
+test('a selection gets one box per line, joined within a paragraph and cut at the scroller', () => {
+    const clip = { x: 0, y: 0, w: 300, h: 100 };
+    const boxes = outline([{ x: 50, y: 10, w: 40, h: 16 }, { x: 90, y: 11, w: 60, h: 14 }, { x: 10, y: 34, w: 80, h: 16 }, { x: 10, y: 90, w: 80, h: 16 }], clip);
+    assert.equal(boxes.length, 3);
+    assert.deepEqual(boxes[0], { x: 47, y: 7, w: 106, h: 30 });
+    assert.ok(boxes[0].y + boxes[0].h >= boxes[1].y);
+    assert.ok(boxes[1].y + boxes[1].h < boxes[2].y);
+    assert.equal(boxes[2].y + boxes[2].h, 100);
+    assert.deepEqual(outline([{ x: 10, y: 200, w: 80, h: 16 }], clip), []);
+});
+
+test('a pane follows the turn of its card', () => {
+    const quarter = { a: 0, b: 1, c: -1, d: 0, e: 100, f: 20 };
+    assert.deepEqual(placedAt(quarter, { x: 0, y: 50 }, 10, 50), { x: 100, y: 80 });
 });

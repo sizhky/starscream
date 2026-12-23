@@ -1,7 +1,8 @@
 # Starscream
 
 Starscream shows a glowing card at the edge of your screen when an AI agent finishes, fails or needs you.
-Point at a card to read the answer. Then reply, approve or jump to its window from there.
+Point at a card to read the answer. Then reply, approve or jump to its window from there. Only the Open icon at the top jumps.
+Select text on a card to copy it. A rainbow around the text shows that it was copied.
 
 It works with Claude Code, Codex, Claude desktop, Codex desktop and Sutragana. No client needs another one to run.
 
@@ -42,6 +43,7 @@ A client sends ids, never the answer. Starscream reads the answer from the clien
 - `Desk.swift` keeps the newest event of 20 sessions and holds the hook of a tool call that waits for you.
 - `Sessions.swift` reads session files, `Terminals.swift` types replies, and `Sutragana.swift` talks to Sutragana.
 - `Starscream/Panels.swift` shows the page in `web/` on each monitor.
+- `Starscream/Glass.swift` draws the Glass look with macOS Liquid Glass, at the places that `web/glass.ts` reports.
 
 **Safety.** Any program on this Mac can put a card on the desk. Only Starscream's own page can read cards, approve, type or open, because each start makes a new secret for it.
 A reply is typed only when the same agent is in front and its prompt is empty. One decision answers one request, and a late click approves nothing.

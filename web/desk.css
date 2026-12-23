@@ -104,7 +104,7 @@ html.desk-page body { background: transparent; }
   --desk-tile-radius: 18px;
   --desk-button-radius: 13px;
 }
-/* The tiles alone keep the text at 4.5:1 over a white or a black app; the glass between them needs no tint for that. */
+/* The app draws this look with Liquid Glass (Glass.swift). A page without the app falls back to this paper and these tiles. */
 .desk[data-look="glass"] {
   --desk-font: "Figtree", system-ui, sans-serif;
   --desk-paper: light-dark(#eef0f5, #232634);
@@ -165,7 +165,6 @@ html.desk-page body { background: transparent; }
 .desk-card[data-event="failed"] { --kind: var(--desk-fail); }
 .desk-card.open { transform: translate(calc(-16px - var(--peek)), var(--y)); transition: transform 0.34s var(--ease), height 0.34s var(--ease); }
 .desk-card.open.sizing { transition: none; }
-.desk-card.opens { cursor: pointer; }
 
 /* Only the glow shows the model. Each layer keeps one shadow and pulses its opacity, so a beat paints nothing again.
    Every card pulses all the time, each at its own moment (Desk.tsx, timeBeats). The open card adds a larger, faster glow. */
@@ -204,8 +203,9 @@ html.desk-page body { background: transparent; }
   clip-path: var(--desk-shape);
   background: var(--desk-paper);
 }
-/* The shell draws Liquid Glass under the open card, and the paper dissolves into it while the card slides out. */
-.desk[data-look="glass"][data-shell] .desk-card.open .desk-paper { background: transparent; transition: background-color 0.3s ease-in; }
+/* The app draws these parts under the page, so here they are empty (glass.ts, PARTS). */
+.desk[data-look="glass"][data-shell] :is(.desk-chip, .desk-paper, .desk-band, .desk-sheet header, .desk-tile, .desk-compose, .desk-error) { background: transparent; }
+.desk[data-look="glass"][data-shell] :is(.desk-chip, .desk-compose:not(:focus-within)) { border-color: transparent; }
 
 .desk-band { position: relative; flex: none; width: var(--band); overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--kind); color: var(--desk-sign); }
 .desk[data-look="conversation"] .desk-band { border-radius: 999px; }
@@ -246,7 +246,7 @@ html.desk-page body { background: transparent; }
 
 .desk-sheet header { display: flex; align-items: flex-start; gap: 2px; padding: 6px 2px 2px 8px; }
 .desk[data-look="glass"] .desk-sheet header { padding: 10px 8px 9px 16px; border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
-.desk-sheet header > div { flex: 1; min-width: 0; padding-right: 8px; }
+.desk-sheet header > div { flex: 1; min-width: 0; padding-right: 8px; cursor: auto; -webkit-user-select: text; user-select: text; }
 .desk-sheet h3 { margin: 0; font-family: var(--desk-head); font-size: var(--desk-title); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .desk-sheet header p { margin: 4px 0 0; overflow: hidden; color: var(--label-2); font-family: var(--desk-words); font-size: var(--type-sm); text-overflow: ellipsis; white-space: nowrap; }
 /* The dot has the colour of the glow, so the glow has a name. */
@@ -267,6 +267,14 @@ html.desk-page body { background: transparent; }
 /* The desk only reads: a todo box here changes nothing. */
 .desk-thread .answer input { pointer-events: none; }
 .desk-wants { margin: 0 0 8px; }
+
+/* Selected text copies itself, and a rainbow runs around it once (Copied.tsx). */
+.desk-card ::selection { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.desk-copied { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; animation: desk-copied 1.3s ease-out both; }
+.desk-rainbow { animation: desk-rainbow 0.5s linear infinite; }
+@keyframes desk-copied { 0% { opacity: 0; } 12%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes desk-rainbow { to { transform: translateX(120px); } }
+.desk-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* A question form follows the answer in the same scroller, so both have the whole tile. Only a reply field or an approval stays below it. */
 .desk-form { flex: none; cursor: auto; -webkit-user-select: none; user-select: none; }
@@ -313,5 +321,5 @@ html.desk-page body { background: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desk-card, .desk-card::before, .desk-card::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
+  .desk-rainbow, .desk-card, .desk-card::before, .desk-card::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
 }
