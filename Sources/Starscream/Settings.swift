@@ -13,13 +13,20 @@ enum Look: String, CaseIterable, Identifiable {
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
-    private static let lookKey = "look", monitorsKey = "monitors"
+    private static let lookKey = "look", frostKey = "frost", monitorsKey = "monitors"
 
-    // Both read their stored value here and not in init: an assignment there runs didSet, which asks for `shared` while it is still being made.
+    // Each reads its stored value here and not in init: an assignment there runs didSet, which asks for `shared` while it is still being made.
     @Published var look = UserDefaults.standard.string(forKey: lookKey).flatMap(Look.init) ?? .cockpit {
         didSet {
             UserDefaults.standard.set(look.rawValue, forKey: Self.lookKey)
             Panels.shared.tellLook()
+        }
+    }
+    /// How much a glass card hides what lies behind it, from 0 to 1 (Glass.swift, veil).
+    @Published var frost = UserDefaults.standard.object(forKey: frostKey) as? Double ?? 0.4 {
+        didSet {
+            UserDefaults.standard.set(frost, forKey: Self.frostKey)
+            Panels.shared.refrost()
         }
     }
     /// The chosen monitors' ids. Nil means all of them, also one that is connected later.
@@ -92,6 +99,9 @@ struct SettingsView: View {
                     ForEach(Look.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if preferences.look == .glass {
+                    Slider(value: $preferences.frost, in: 0...1) { Text("Frost") } minimumValueLabel: { Text("Clear") } maximumValueLabel: { Text("Solid") }
+                }
             } header: { Text("Cards") } footer: {
                 Text("Test cards of every kind are on the screen edge while this window is open. They reach no app. Open this window again to bring back the ones you used.")
             }
