@@ -15,14 +15,15 @@ final class Preferences: ObservableObject {
     static let shared = Preferences()
     private static let lookKey = "look", monitorsKey = "monitors"
 
-    @Published var look: Look {
+    // Both read their stored value here and not in init: an assignment there runs didSet, which asks for `shared` while it is still being made.
+    @Published var look = UserDefaults.standard.string(forKey: lookKey).flatMap(Look.init) ?? .cockpit {
         didSet {
             UserDefaults.standard.set(look.rawValue, forKey: Self.lookKey)
             Panels.shared.tellLook()
         }
     }
     /// The chosen monitors' ids. Nil means all of them, also one that is connected later.
-    @Published var chosen: [String]? {
+    @Published var chosen = UserDefaults.standard.stringArray(forKey: monitorsKey) {
         didSet {
             UserDefaults.standard.set(chosen, forKey: Self.monitorsKey)
             Panels.shared.place()
@@ -33,10 +34,7 @@ final class Preferences: ObservableObject {
     @Published private(set) var startsAtLogin = false
     @Published var problem: String?
 
-    private init() {
-        look = UserDefaults.standard.string(forKey: Self.lookKey).flatMap(Look.init) ?? .cockpit
-        chosen = UserDefaults.standard.stringArray(forKey: Self.monitorsKey)
-    }
+    private init() {}
 
     func refresh() {
         monitors = Panels.monitors.map { ($0.id, $0.screen.localizedName) }
