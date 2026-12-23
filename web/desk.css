@@ -175,7 +175,7 @@ html.desk-page body { background: transparent; }
 /* Only the glow shows the model. Each layer keeps one shadow and pulses its opacity, so a beat paints nothing again.
    The pulses run down the desk as one wave: the lags of all cards fill one turn, so the wave leaves the last card as it reaches the first. The open card adds a larger, faster glow.
    The glows lie under all cards. Glass would still show them, so there glass.ts cuts the shape of every card out of this layer. */
-.desk-glows { position: absolute; inset: 0; pointer-events: none; }
+.desk-glows { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
 .desk-glow::before, .desk-glow::after { content: ""; position: absolute; inset: 0; border-radius: var(--desk-radius); pointer-events: none; }
 .desk-glow::before {
   box-shadow: 0 0 16px 4px var(--glow), 0 0 54px 15px color-mix(in srgb, var(--glow) 65%, transparent);
