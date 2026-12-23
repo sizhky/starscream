@@ -1,0 +1,317 @@
+/* The cards (Desk.tsx). Tokens such as --type-lg and --ease come from Sutragana (main.tsx). */
+
+/* The panel is transparent; only the cards draw over other apps (Panels.swift). */
+html.desk-page body { background: transparent; }
+
+/* Latin subsets (fonts/README.md). A file loads only when the chosen look draws with it; other scripts fall back to the system font. */
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 700; src: url("./fonts/JetBrainsMono.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-weight: 400 700; src: url("./fonts/DMSans.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 400 700; src: url("./fonts/PlusJakartaSans.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 400 600; src: url("./fonts/Figtree.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 500; src: url("./fonts/ChakraPetch-500.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("./fonts/ChakraPetch-600.woff2") format("woff2"); }
+@font-face { font-family: "Exo 2"; font-weight: 400 600; src: url("./fonts/Exo2.woff2") format("woff2"); }
+
+/* A card is tiles on paper: the band, the answer and the reply field. The band says what happened and the glow names the model.
+   A look (below) sets only the --desk-* tokens and a few shapes. The app's own tokens follow them here, so the answer and the question form match. */
+.desk {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--desk-font);
+  --desk-head: var(--desk-font);
+  --desk-words: var(--desk-font);
+  --desk-size: var(--type-lg);
+  --desk-title: var(--display-sm);
+  --desk-sub: var(--label-2);
+  --desk-button: var(--accent);
+  --desk-shape: none;
+  --desk-notch: none;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --label: var(--desk-ink);
+  --label-2: var(--desk-mute);
+  --label-3-text: var(--desk-mute);
+  --question: var(--desk-ink);
+  --accent-text: var(--desk-on);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 60%, transparent);
+  --fill: var(--desk-code);
+  --fill-strong: color-mix(in srgb, var(--desk-ink) 15%, transparent);
+  --separator: color-mix(in srgb, var(--desk-ink) 13%, transparent);
+  --popover: var(--desk-tile);
+  color: var(--label);
+}
+.desk[data-look="cockpit"] {
+  --desk-font: "Exo 2", system-ui, sans-serif;
+  --desk-head: "Chakra Petch", system-ui, sans-serif;
+  --desk-words: "Chakra Petch", system-ui, sans-serif;
+  --desk-sub: var(--accent);
+  --desk-paper: light-dark(#dde8ef, #0a0f1a);
+  --desk-tile: light-dark(#f8fbfd, #121c2e);
+  --desk-ink: light-dark(#0b1e2d, #e6f7ff);
+  --desk-mute: light-dark(#3f5a69, #93b5ca);
+  --desk-code: light-dark(#dfebf2, #1d3149);
+  --accent: light-dark(#00647b, #00e5ff);
+  --desk-on: light-dark(#ffffff, #04121a);
+  --desk-line: light-dark(#a9c1cf, #234560);
+  --desk-done: #2ee6a0;
+  --desk-ask: #ffb42e;
+  --desk-fail: #ff6f7d;
+  --desk-sign: #04121a;
+  --desk-radius: 3px;
+  --desk-tile-radius: 0px;
+  --desk-button-radius: 0px;
+  --desk-shape: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  --desk-notch: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.desk[data-look="conversation"] {
+  --desk-font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --desk-size: var(--type-body);
+  --desk-title: var(--type-xl);
+  --desk-paper: light-dark(#e6eaff, #12121e);
+  --desk-tile: light-dark(#ffffff, #20202f);
+  --desk-ink: light-dark(#1e1b4b, #eeeefc);
+  --desk-mute: light-dark(#4f5178, #a9a9c6);
+  --desk-code: light-dark(#e9ebfc, #313147);
+  --accent: light-dark(#4f46e5, #958fff);
+  --desk-button: #4f46e5;
+  --desk-on: #ffffff;
+  --desk-line: transparent;
+  --desk-done: #34d399;
+  --desk-ask: #fbbf24;
+  --desk-fail: #fb8596;
+  --desk-sign: #1e1b4b;
+  --desk-radius: 30px;
+  --desk-tile-radius: 20px;
+  --desk-button-radius: 999px;
+}
+.desk[data-look="bento"] {
+  --desk-font: "DM Sans", system-ui, sans-serif;
+  --desk-paper: light-dark(#e6e6eb, #141416);
+  --desk-tile: light-dark(#ffffff, #29292d);
+  --desk-ink: light-dark(#1d1d1f, #f5f5f7);
+  --desk-mute: light-dark(#5a5a60, #aeaeb4);
+  --desk-code: light-dark(#ececf0, #3a3a40);
+  --accent: light-dark(#0068d1, #5aa9ff);
+  --desk-button: #0071e3;
+  --desk-on: #ffffff;
+  --desk-line: transparent;
+  --desk-done: #32d074;
+  --desk-ask: #ffb02e;
+  --desk-fail: #ff7369;
+  --desk-sign: #1d1d1f;
+  --desk-radius: 26px;
+  --desk-tile-radius: 18px;
+  --desk-button-radius: 13px;
+}
+/* The tiles alone keep the text at 4.5:1 over a white or a black app; the glass between them needs no tint for that. */
+.desk[data-look="glass"] {
+  --desk-font: "Figtree", system-ui, sans-serif;
+  --desk-paper: light-dark(#eef0f5, #232634);
+  --desk-tile: light-dark(rgb(255 255 255 / 0.7), rgb(18 20 30 / 0.74));
+  --desk-ink: light-dark(#14161f, #ffffff);
+  --desk-mute: light-dark(rgb(20 22 31 / 0.8), rgb(255 255 255 / 0.84));
+  --desk-code: light-dark(rgb(20 22 31 / 0.08), rgb(255 255 255 / 0.1));
+  --accent: var(--desk-ink);
+  --desk-on: light-dark(#ffffff, #1a1c28);
+  --desk-line: light-dark(rgb(20 22 31 / 0.13), rgb(255 255 255 / 0.16));
+  --desk-done: #5ee29a;
+  --desk-ask: #ffc35c;
+  --desk-fail: #ff9088;
+  --desk-sign: #14161f;
+  --desk-radius: 28px;
+  --desk-tile-radius: 20px;
+  --desk-button-radius: 14px;
+}
+
+.desk-chip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 90;
+  height: 20px;
+  padding: 0 7px 0 9px;
+  border: 1px solid var(--separator);
+  border-right: 0;
+  border-radius: min(var(--desk-radius), 7px) 0 0 min(var(--desk-radius), 7px);
+  background: var(--desk-paper);
+  font-family: var(--desk-words);
+  font-size: var(--type-xs);
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  transition: transform 0.4s var(--ease);
+}
+
+.desk-card {
+  --kind: var(--desk-done);
+  /* A dark model colour gives no light, so the glow keeps its hue and gets brighter. */
+  --glow: oklch(from var(--model) max(l, 0.66) c h);
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: var(--rest);
+  border-radius: var(--desk-radius);
+  font-size: var(--desk-size);
+  transform-origin: 0 50%;
+  transform: translate(calc(100% - var(--peek)), var(--y)) rotate(var(--tilt));
+  transition: transform 0.55s cubic-bezier(0.2, 1.25, 0.4, 1), height 0.34s var(--ease);
+}
+/* A new card spins in from outside the screen. */
+@starting-style {
+  .desk-card { transform: translate(calc(100% + 90px), calc(var(--y) - 130px)) rotate(38deg); }
+}
+.desk-card[data-event="input_needed"] { --kind: var(--desk-ask); }
+.desk-card[data-event="failed"] { --kind: var(--desk-fail); }
+.desk-card.open { transform: translate(calc(-16px - var(--peek)), var(--y)); transition: transform 0.34s var(--ease), height 0.34s var(--ease); }
+.desk-card.open.sizing { transition: none; }
+.desk-card.opens { cursor: pointer; }
+
+/* Only the glow shows the model. Each layer keeps one shadow and pulses its opacity, so a beat paints nothing again.
+   Every card pulses all the time, each at its own moment (Desk.tsx, timeBeats). The open card adds a larger, faster glow. */
+.desk-card::before, .desk-card::after { content: ""; position: absolute; inset: 0; border-radius: var(--desk-radius); pointer-events: none; }
+.desk-card::before {
+  box-shadow: 0 0 16px 4px var(--glow), 0 0 54px 15px color-mix(in srgb, var(--glow) 65%, transparent);
+  animation: desk-breathe 2.4s ease-in-out infinite;
+  animation-delay: var(--beat);
+}
+.desk-card.open::before { animation-duration: 1.5s; animation-delay: 0s; }
+.desk-card.open::after {
+  z-index: -1;
+  box-shadow: 0 0 30px 10px var(--glow), 0 0 110px 38px color-mix(in srgb, var(--glow) 75%, transparent);
+  animation: desk-scream 1.5s ease-in-out infinite;
+}
+@keyframes desk-breathe { 50% { opacity: 0.3; } }
+@keyframes desk-scream { 50% { opacity: 0.25; } }
+/* The glow follows the cut corners, which a box shadow cannot. */
+.desk[data-look="cockpit"] .desk-card::before, .desk[data-look="cockpit"] .desk-card.open::after {
+  box-shadow: none;
+  background:
+    linear-gradient(135deg, transparent 10px, var(--glow) 10.5px) 0 0 / 100% 51% no-repeat,
+    linear-gradient(315deg, transparent 10px, var(--glow) 10.5px) 0 100% / 100% 51% no-repeat;
+  filter: drop-shadow(0 0 7px var(--glow)) drop-shadow(0 0 24px var(--glow));
+}
+.desk[data-look="cockpit"] .desk-card.open::after { filter: drop-shadow(0 0 14px var(--glow)) drop-shadow(0 0 48px var(--glow)); }
+
+.desk-paper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: var(--inset);
+  padding: var(--inset);
+  overflow: hidden;
+  border-radius: var(--desk-radius);
+  clip-path: var(--desk-shape);
+  background: var(--desk-paper);
+}
+/* The shell draws Liquid Glass under the open card, and the paper dissolves into it while the card slides out. */
+.desk[data-look="glass"][data-shell] .desk-card.open .desk-paper { background: transparent; transition: background-color 0.3s ease-in; }
+
+.desk-band { position: relative; flex: none; width: var(--band); overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--kind); color: var(--desk-sign); }
+.desk[data-look="conversation"] .desk-band { border-radius: 999px; }
+.desk[data-look="cockpit"] .desk-band { clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+.desk-kind { display: block; width: 20px; height: 20px; margin: 10px auto 0; stroke-width: 2.2; }
+/* The app's logo lies at the end of the part of the band that no other card covers. */
+.desk-logo { position: absolute; top: calc(var(--shows) - 34px); left: calc(50% - 12px); width: 24px; height: 24px; transition: top 0.34s var(--ease); }
+/* The question reads from the bottom to the top. Its box ends above the logo, so the first words always show. */
+.desk-band span {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  height: var(--band);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  transform: rotate(-90deg) translateX(-100%);
+  transform-origin: 0 0;
+  font-family: var(--desk-words);
+  font-size: var(--desk-size);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.desk-band i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-style: normal; }
+/* A heavier question is unread. */
+.desk-card.seen .desk-band span { font-weight: 400; }
+
+/* A resize changes every card, so the grips say so in their title. */
+.desk-grip { position: absolute; z-index: 3; touch-action: none; }
+.desk-grip[data-edge="l"] { top: 12px; bottom: 12px; left: -6px; width: 12px; cursor: ew-resize; }
+.desk-grip[data-edge="t"] { top: -6px; right: 0; left: 14px; height: 12px; cursor: ns-resize; }
+.desk-grip[data-edge="b"] { right: 0; bottom: -6px; left: 14px; height: 12px; cursor: ns-resize; }
+.desk-grip[data-edge="lt"] { top: -8px; left: -8px; width: 22px; height: 22px; cursor: nwse-resize; }
+.desk-grip[data-edge="lb"] { bottom: -8px; left: -8px; width: 22px; height: 22px; cursor: nesw-resize; }
+.desk-size { position: absolute; top: 50px; right: 14px; z-index: 4; padding: 3px 8px; border-radius: 7px; background: var(--label); color: var(--desk-paper); font-size: var(--type-sm); font-variant-numeric: tabular-nums; pointer-events: none; }
+.desk-sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--inset); animation: desk-in 0.2s ease-out; }
+@keyframes desk-in { from { opacity: 0; } }
+
+.desk-sheet header { display: flex; align-items: flex-start; gap: 2px; padding: 6px 2px 2px 8px; }
+.desk[data-look="glass"] .desk-sheet header { padding: 10px 8px 9px 16px; border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
+.desk-sheet header > div { flex: 1; min-width: 0; padding-right: 8px; }
+.desk-sheet h3 { margin: 0; font-family: var(--desk-head); font-size: var(--desk-title); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.desk-sheet header p { margin: 4px 0 0; overflow: hidden; color: var(--label-2); font-family: var(--desk-words); font-size: var(--type-sm); text-overflow: ellipsis; white-space: nowrap; }
+/* The dot has the colour of the glow, so the glow has a name. */
+.desk-model { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--glow); vertical-align: 1px; }
+.desk-sheet header button { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-top: -3px; padding: 0; border: 0; border-radius: var(--desk-button-radius); background: none; color: var(--label-2); }
+.desk-sheet header button:hover { background: var(--fill-strong); color: var(--label); }
+.desk-sheet header svg { width: 15px; height: 15px; stroke-width: 1.5; }
+
+.desk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--inset); }
+/* The tile holds the scroller, whose mask would fade the tile too. The reading dot (Mobile.css, .reading-pointer) runs in the left padding. */
+.desk-tile { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--desk-tile); cursor: auto; }
+.desk[data-look="cockpit"] .desk-tile { border-left: 2px solid var(--accent); }
+.desk[data-look="conversation"] .desk-tile { border-bottom-left-radius: 4px; }
+.desk-thread { flex: 1; min-height: 0; padding: 14px 18px; overflow-y: auto; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent); -webkit-user-select: text; user-select: text; }
+.desk-thread .answer { font-size: inherit; }
+.desk-thread .answer :is(h1, h2, h3, h4, h5, h6) { color: var(--desk-sub); font-family: var(--desk-head); font-weight: 600; }
+.desk-question { max-height: 6lh; margin-bottom: 12px; overflow-y: auto; color: var(--question); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The desk only reads: a todo box here changes nothing. */
+.desk-thread .answer input { pointer-events: none; }
+.desk-wants { margin: 0 0 8px; }
+
+/* A question form follows the answer in the same scroller, so both have the whole tile. Only a reply field or an approval stays below it. */
+.desk-form { flex: none; cursor: auto; -webkit-user-select: none; user-select: none; }
+.desk-thread .answer + div > .desk-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--separator); }
+/* Not inert, which would take the focus from the field, and a refused reply needs it again. */
+.desk-form[aria-busy="true"] { opacity: 0.55; pointer-events: none; }
+/* One field holds the text and its buttons. */
+.desk-compose { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; padding: 5px; border: 1px solid var(--desk-line); border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
+.desk-compose:focus-within { border-color: var(--accent); }
+.desk-compose .prose-input { flex: 1 1 180px; min-height: 32px; max-height: 13em; padding: 6px 11px; line-height: 20px; -webkit-user-select: text; user-select: text; }
+.desk-compose.stacked .prose-input { flex-basis: 100%; }
+.desk-form .question-image { max-height: 84px; }
+.desk-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 5px; margin-left: auto; }
+.desk-form :is(.desk-actions button, .dimension-button), .desk-jump { height: 32px; padding: 0 12px; border: 0; border-radius: var(--desk-button-radius); clip-path: var(--desk-notch); background: var(--fill-strong); color: var(--label); font-family: var(--desk-words); font-size: var(--type-md); font-weight: 500; white-space: nowrap; }
+.desk-form :is(.desk-actions button, .dimension-button):hover { background: color-mix(in srgb, var(--label) 22%, transparent); }
+.desk-form :is(.desk-actions, .question-card) .primary, .desk-jump { background: var(--desk-button); color: var(--desk-on); }
+.desk-form :is(.desk-actions, .question-card) .primary:hover, .desk-jump:hover { background: color-mix(in srgb, var(--desk-button) 88%, var(--desk-ink)); }
+/* A button that cannot act yet is quiet, not a faded colour. */
+.desk-form :is(.desk-actions, .question-card) button:is(.primary, .dimension-button):disabled { opacity: 1; background: var(--fill); color: var(--label-3-text); }
+/* It leaves once the form is in sight. */
+.desk-jump { position: absolute; bottom: 12px; left: 50%; z-index: 3; transform: translateX(-50%); animation: desk-in 0.2s ease-out; }
+
+/* The form is part of the tile here, so the card's own box goes and its rows get room. */
+.desk-form .question-card { margin: 0; padding: 0; border: 0; background: none; font-size: inherit; }
+.desk-form .question { margin-bottom: 18px; }
+.desk-form .question legend { flex-wrap: wrap; margin-bottom: 0; padding-bottom: 10px; font-family: var(--desk-head); font-size: var(--type-xl); line-height: 1.35; }
+.desk-form .question-header { border-radius: min(var(--desk-button-radius), 5px); color: var(--label); }
+.desk-form .question-options { gap: 6px; }
+.desk-form .question-option { width: 100%; padding: 9px 12px; border-color: transparent; border-radius: min(var(--desk-tile-radius), 14px); background: var(--fill); cursor: pointer; }
+.desk-form .question-option:hover { background: var(--fill-strong); }
+.desk-form .question-option.chosen { border-color: var(--accent); background: var(--accent-soft); box-shadow: none; }
+/* The outline marks the choice, so the others keep their contrast. */
+.desk-form .question-options.picked .question-option:not(.chosen) { opacity: 1; }
+.desk-form .question-notes { resize: none; }
+.desk-form .question-other { min-height: 34px; padding: 6px 12px; border-color: var(--separator); border-radius: min(var(--desk-tile-radius), 14px); background: none; font-size: inherit; -webkit-user-select: text; user-select: text; }
+.desk-form .question-other:focus-within { border-color: var(--accent); }
+.desk-error { margin: 0; padding: 0 8px; color: var(--destructive); font-size: var(--type-sm); }
+.desk[data-look="glass"] .desk-error { padding: 7px 12px; border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
+/* The shared tick is white, and every look's accent is light in dark mode. */
+@media (prefers-color-scheme: dark) {
+  .desk-form .question-option[role='checkbox'][aria-checked='true'] .question-label::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2 4.2 7.4 8 3' fill='none' stroke='%2314161f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-card, .desk-card::before, .desk-card::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
+}

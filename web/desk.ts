@@ -1,0 +1,133 @@
+// Where each card lies on the screen edge (Desk.tsx).
+
+/** One finished answer as GET /desk returns it (StarscreamCore/Desk.swift). */
+export type DeskCard = {
+    tool: string; session: string; project: string; turn: string; at: string;
+    title: string; question: string; answer: string; model: string | null; colour: string;
+    event: 'completed' | 'input_needed' | 'failed';
+    /** What the card can do; `draft` fills the app's own prompt, and the user sends it there. */
+    can: ('open' | 'reply' | 'draft')[];
+    /** A tool call that waits for the user: questions, or one request to allow or deny. */
+    ask?: { id: string; name?: string; text?: string; questions?: AskedQuestion[] };
+    /** Only a Sutragana card has these: its project id, and whether the turn has a reply already. */
+    project_id?: string; replied?: boolean;
+};
+type AskedQuestion = { question: string; header?: string; options?: { label: string; description?: string }[]; multiSelect?: boolean };
+
+/** Claude Code's questions in the shape of the question card (AnswerControls.tsx). */
+export const cardQuestions = (asked: AskedQuestion[]) =>
+    asked.map((q) => ({ header: q.header ?? '', question: q.question, options: q.options ?? [], multi: !!q.multiSelect }));
+/** The answers by question, as Claude Code takes them. The notes have no field of their own, so they follow the last answer. */
+export const answersOf = (asked: AskedQuestion[], lines: string[], notes: string) =>
+    Object.fromEntries(asked.map((q, i) => [q.question, lines[i] + (notes && i === asked.length - 1 ? `\nNotes: ${notes}` : '')]));
+export type Placed = { card: DeskCard; y: number; end: number };
+export type Pile = { project: string; y: number; cards: Placed[] };
+export type Box = { x: number; y: number; w: number; h: number };
+
+export type Size = { w: number; h: number };
+/** The part of an open card's edge that a drag moves: left, top, bottom, or a left corner. The right side stays at the screen edge. */
+export const EDGES = ['l', 't', 'b', 'lt', 'lb'] as const;
+export type Edge = typeof EDGES[number];
+
+/** The looks of a card (desk.css). The settings window picks one (Settings.swift, Look). */
+export const LOOKS = ['cockpit', 'conversation', 'bento', 'glass'] as const;
+export type Look = typeof LOOKS[number];
+export const lookOf = (name: unknown): Look => LOOKS.find((look) => look === name) ?? LOOKS[0];
+
+/** INSET is the gap around and between the tiles of a card. */
+export const BAND = 64, INSET = 8, PEEK = BAND + INSET + 2, GRIP = 8;
+export const START: Size = { w: 500, h: 640 };
+const LEAST: Size = { w: 320, h: 260 };
+// SIDE is the gap right of an open card plus the room its glow needs on the left.
+const CHIP = 26, GAP = 20, TOP = 14, EDGE = 12, RIGHT = 16, SIDE = RIGHT + 56;
+/** What the sign and the logo take from the ends of the band, margins included. */
+const SIGN = 36, LOGO = 40;
+
+const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(Math.max(low, high), x));
+
+/** The height of a closed card: a sixth of the screen. */
+export const restHeight = (height: number) => Math.round(height / 6);
+
+/** One reply of one session: a newer reply of that session is a new stamp. */
+export const stamp = (c: DeskCard) => `${c.tool}:${c.session}@${c.at}`;
+/** Sub-agents of one session can ask at the same time, so an ask has its own card. */
+export const cardKey = (c: DeskCard) => `${c.tool}:${c.session}${c.ask ? `:${c.ask.id}` : ''}`;
+
+/** The open card's heading and the words after the model. A session is often named after its question, which the band shows already,
+ *  so the project leads there. No word shows twice. */
+export function heading(c: DeskCard, app: string): { title: string; place: string[] } {
+    const plain = (s: string) => s.replace(/(…|\.\.\.)$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const title = plain(c.title) && !plain(c.question).startsWith(plain(c.title)) ? c.title : c.project;
+    const said = new Set([plain(title)]);
+    return { title, place: [c.project, app].filter((word) => !said.has(plain(word)) && said.add(plain(word))) };
+}
+
+/** The cards in one pile per project. The order does not depend on time, so a new answer never moves a card to another pile.
+ *  Cards of a pile overlap. When the screen runs out they lie closer together, and then the piles overlap too. */
+export function piles(cards: DeskCard[], height: number): Pile[] {
+    const projects = [...new Set(cards.map((c) => c.project))].sort();
+    const rest = restHeight(height), behind = cards.length - projects.length;
+    const free = height - 24 - projects.length * (CHIP + GAP);
+    // `last` is what shows of the front card of a pile, `slot` of each card behind it.
+    const least = Math.max(10, Math.min(34, free / Math.max(1, cards.length)));
+    const last = Math.max(least, Math.min(rest, (free - behind * least) / Math.max(1, projects.length)));
+    const slot = Math.max(least, Math.min(rest * 0.85, (free - projects.length * last) / Math.max(1, behind)));
+    let y = TOP;
+    return projects.map((project) => {
+        const mine = cards.filter((c) => c.project === project).sort((a, b) => cardKey(a) < cardKey(b) ? -1 : 1);
+        const top = y + CHIP;
+        const pile = { project, y, cards: mine.map((card, i) => ({ card, y: top + i * slot, end: top + i * slot + (i === mine.length - 1 ? last : slot) })) };
+        y = top + slot * (mine.length - 1) + last + GAP;
+        return pile;
+    });
+}
+
+/** The box of an open card of this size, inside the page. `top` is where a resize left it. */
+export function openBox(y: number, width: number, height: number, size: Size = START, top: number | null = null): Box {
+    const w = clamp(size.w, LEAST.w, width - PEEK - SIDE), h = clamp(size.h, LEAST.h, height - 2 * EDGE);
+    return { x: width - PEEK - RIGHT - w, y: clamp(top ?? y - 40, EDGE, height - h - EDGE), w, h };
+}
+
+/** The open card's box after its edge moved by dx, dy. The opposite side stays where it is. */
+export function resizeBox(box: Box, edge: Edge, dx: number, dy: number, width: number, height: number): Box {
+    const right = box.x + box.w, bottom = box.y + box.h;
+    let { y, w, h } = box;
+    if (edge.includes('l')) w = clamp(w - dx, LEAST.w, width - PEEK - SIDE);
+    if (edge.includes('b')) h = clamp(h + dy, LEAST.h, height - EDGE - y);
+    if (edge.includes('t')) { h = clamp(h - dy, LEAST.h, bottom - EDGE); y = bottom - h; }
+    return { x: right - w, y, w, h };
+}
+
+/** The band of a card of which `seen` of its `height` px are in sight: how much of it `shows`, how long its turned question may `run`,
+ *  and whether the `logo` fits. On a crowded edge the question gets shorter first, then the logo goes; the sign always stays. */
+export function bandFit(seen: number, height: number): { shows: number; run: number; logo: boolean } {
+    // The tilted card that covers this one reaches up to 6 px above its own top.
+    const shows = Math.round(seen >= height ? height - 2 * INSET : seen - INSET - 6), logo = shows >= SIGN + LOGO;
+    const run = logo ? shows - SIGN - LOGO : 0;
+    return { shows, run: run < 30 ? 0 : run, logo };
+}
+
+/** When a new card pulses, 0..1 of a beat: a step after the card above it, or midway in the wider gap between its two neighbours. */
+export function beat(above?: number, below?: number): number {
+    const turn = (x: number) => ((x % 1) + 1) % 1, STEP = 0.2;
+    if (above === undefined) return below === undefined ? 0 : turn(below - STEP);
+    if (below === undefined) return turn(above + STEP);
+    const gap = turn(below - above) || 1;
+    return gap >= 0.5 ? turn(above + gap / 2) : turn(below + (1 - gap) / 2);
+}
+
+/** The card the pointer asks for: the open card while the pointer is on it, else the card at that height of the edge. */
+export function cardAt(point: { x: number; y: number } | null, placed: Placed[], open: string | null, box: Box | null, width: number): string | null {
+    if (!point) return null;
+    if (open && box && point.x >= box.x - GRIP && point.x < box.x + box.w + GRIP && point.y >= box.y - GRIP && point.y < box.y + box.h + GRIP) return open;
+    if (point.x < width - PEEK - 12) return null;
+    const hit = placed.find((p) => point.y >= p.y - 4 && point.y < p.end);
+    return hit ? cardKey(hit.card) : null;
+}
+
+/** How a card landed, from its session id, so it lies the same way after a reload: -1..1, never nearly straight. */
+export function lean(session: string): number {
+    let hash = 7;
+    for (const ch of session) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+    return (hash & 1 ? 1 : -1) * (0.45 + 0.55 * ((hash >>> 8) % 100) / 100);
+}
