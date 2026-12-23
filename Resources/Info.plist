@@ -1,48 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleDevelopmentRegion</key>
-  <string>en</string>
-  <key>CFBundleDisplayName</key>
-  <string>Codex Halo</string>
-  <key>CFBundleExecutable</key>
-  <string>CodexHalo</string>
-  <key>CFBundleIdentifier</key>
-  <string>com.yeshwanth.CodexHalo</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
-  <string>Codex Halo</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>1.2.0</string>
-  <key>CFBundleVersion</key>
-  <string>4</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>13.0</string>
-  <key>LSUIElement</key>
-  <true/>
-  <key>NSHighResolutionCapable</key>
-  <true/>
-  <key>NSAccessibilityUsageDescription</key>
-  <string>Codex Halo stops pulsing when you interact with Codex.</string>
-  <key>NSAppleEventsUsageDescription</key>
-  <string>Codex Halo selects the iTerm window of a finished Claude session when you press Go.</string>
-  <key>NSPrincipalClass</key>
-  <string>NSApplication</string>
-  <key>CFBundleURLTypes</key>
-  <array>
-    <dict>
-      <key>CFBundleURLName</key>
-      <string>com.yeshwanth.CodexHalo</string>
-      <key>CFBundleURLSchemes</key>
-      <array>
-        <string>codexhalo</string>
-      </array>
-    </dict>
-  </array>
+  <key>CFBundleName</key><string>Starscream</string>
+  <key>CFBundleDisplayName</key><string>Starscream</string>
+  <key>CFBundleIdentifier</key><string>com.yeshwanth.Starscream</string>
+  <key>CFBundleExecutable</key><string>Starscream</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.0.0</string>
+  <key>CFBundleVersion</key><string>5</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>

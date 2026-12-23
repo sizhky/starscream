@@ -2,25 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "CodexHalo",
-    platforms: [.macOS(.v13)],
-    products: [
-        .executable(name: "CodexHalo", targets: ["CodexHalo"]),
-        .executable(name: "CodexHaloTrigger", targets: ["CodexHaloTrigger"]),
-    ],
+    name: "Starscream",
+    platforms: [.macOS("26.0")],  // Liquid Glass (NSGlassEffectView)
     targets: [
-        .target(name: "CodexHaloCore"),
-        .executableTarget(
-            name: "CodexHalo",
-            dependencies: ["CodexHaloCore"]
-        ),
-        .executableTarget(
-            name: "CodexHaloTrigger",
-            dependencies: ["CodexHaloCore"]
-        ),
-        .testTarget(
-            name: "CodexHaloCoreTests",
-            dependencies: ["CodexHaloCore"]
-        ),
-    ]
+        .target(name: "StarscreamCore"),
+        .executableTarget(name: "Starscream", dependencies: ["StarscreamCore"]),
+        .testTarget(name: "StarscreamCoreTests", dependencies: ["StarscreamCore"]),
+    ],
+    swiftLanguageModes: [.v5]
 )

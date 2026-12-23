@@ -1,13 +1,9 @@
-# Codex Halo
+# Starscream
 
-Codex Halo puts a colored glow around every connected Mac display when an
-enabled app finishes work. The glow stays until you interact with that app.
-When several apps finish, each app gets one full pulse before the next color.
-The overlay never takes mouse or keyboard focus.
+Starscream shows a glowing card at the edge of your screen when an AI agent finishes, fails or needs you.
+Point at a card to read the answer. Then reply, approve or jump to its window from there.
 
-## Demo
-
-https://github.com/user-attachments/assets/777e7616-ccc7-4786-acbd-c7185b47e520
+It works with Claude Code, Codex, Claude desktop, Codex desktop and Sutragana. No client needs another one to run.
 
 ## Install
 
@@ -15,61 +11,52 @@ https://github.com/user-attachments/assets/777e7616-ccc7-4786-acbd-c7185b47e520
 make install
 ```
 
-The install command:
+This builds `Starscream.app`, installs it in `/Applications`, connects the hooks of Claude Code and Codex, and opens it.
+Each changed settings file gets a dated backup beside it. The hooks of the older Sutragana desk and Codex Halo are replaced.
+`scripts/retire-codex-halo.sh` lists what is left of Codex Halo, and removes it with `--go`.
 
-1. runs the tests;
-2. builds and signs `Codex Halo.app`;
-3. installs it in `/Applications`, where the macOS 27 menu bar allow list applies;
-4. backs up `~/.codex/config.toml`;
-5. chains the halo trigger before your current Codex notifier;
-6. adds the Claude `Stop` and permission hooks and backs up `~/.claude/settings.json`;
-7. opens the app and registers it to start at login.
+The build needs a [Sutragana](https://github.com/sizhky/sutragana) checkout, because the card draws answers with Sutragana's components.
+Set `SUTRAGANA=<path>` if yours is not in `~/Code/Personal/sutragana`. The installed app does not need it.
 
-Restart Codex after the first install so it reloads the `notify` command.
+## Settings
 
-## Use
+Open the star in the menu bar, then **Settings**: the look, the monitors, the clients and start at login.
 
-Open **Settings > Applications** from the dotted-circle menu-bar icon to add
-apps, test one app, choose its color, or disable it. **Cycle Duration** controls
-the length of one full pulse before the next pending app appears.
-**Dismiss Shortcut** picks the system-wide key that hides the color now on
-screen; the next pending app takes over at once. It starts at ⌘Escape, and
-**Off** removes it.
+## What a card can do
 
-You can also trigger it directly:
+| Session | Open | Reply | Approve or answer |
+|---|---|---|---|
+| Claude Code in tmux or Rex | yes | yes | yes |
+| Claude Code in another terminal | app only | no | yes |
+| Codex in tmux or Rex | yes | yes | yes, but its own questions have no hook |
+| Claude desktop | yes | no | yes |
+| Codex desktop | yes | as a draft | yes |
+| Sutragana | yes | yes | yes |
 
-```bash
-curl -X POST "http://127.0.0.1:19421/halo?app=com.openai.codex"
-open "codexhalo://show?app=com.anthropic.claudefordesktop"
-```
+## How it works
 
-A halo can carry a `source` and a `label`. Halos with a source stay pending
-until a dismiss call for that source; interaction with the app clears only
-halos without a source.
+A client sends ids, never the answer. Starscream reads the answer from the client's own session file, or asks Sutragana for it.
 
-```bash
-curl -X POST "http://127.0.0.1:19421/halo?app=com.googlecode.iterm2&source=%2512&label=2%3A1.1%20api"
-curl -X POST "http://127.0.0.1:19421/halo/dismiss?source=%2512"
-```
+- `StarscreamCore/Server.swift` listens on 127.0.0.1:19422 only.
+- `Desk.swift` keeps the newest event of 20 sessions and holds the hook of a tool call that waits for you.
+- `Sessions.swift` reads session files, `Terminals.swift` types replies, and `Sutragana.swift` talks to Sutragana.
+- `Starscream/Panels.swift` shows the page in `web/` on each monitor.
 
-The Claude hook labels each halo with the tmux pane (`session:window.pane
-name`) and directory, and skips the halo when that pane is already in front.
-Add **iTerm** in Settings > Applications so its halos show. To clear a pane's
-halo when you focus that pane, add the `focus-events` and `--dismiss` hooks
-from `~/.tmux.conf` (see the Codex Halo block there).
+**Safety.** Any program on this Mac can put a card on the desk. Only Starscream's own page can read cards, approve, type or open, because each start makes a new secret for it.
+A reply is typed only when the same agent is in front and its prompt is empty. One decision answers one request, and a late click approves nothing.
 
-The HTTP server binds only to `127.0.0.1`, accepts only `POST /halo`, and does
-not read or store task text. macOS does not provide a public API for reading
-other apps' Notification Center events, so each app needs a hook or command
-that calls this local trigger.
+**Limits.** Codex shows its own prompt only after the hook lets go, so that card waits 10 minutes. Claude Code shows its prompt at the same time.
+The session file formats are internal to their tools, so an update of a tool can hide its cards.
 
-## Develop
+## Another client
 
 ```bash
-make test
-make package
+curl http://127.0.0.1:19422/health
 ```
 
-The app uses Swift, AppKit, Core Animation, and macOS Service Management. It
-needs macOS 13 or newer. Accessibility permission lets it detect keyboard
-interaction; it does not need Screen Recording or Notification Center access.
+`POST /desk` takes `{tool, session, project, place}`. A new tool also needs a reader in `Sessions.swift`.
+
+## Development
+
+`make test` runs the Swift and page tests. `Starscream --serve` runs the desk without panels.
+`STARSCREAM_PORT`, `STARSCREAM_HOME` and `STARSCREAM_TOKEN` keep such a run apart from the installed app.

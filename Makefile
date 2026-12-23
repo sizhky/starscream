@@ -1,43 +1,40 @@
-APP_NAME := Codex Halo
-APP_BUNDLE := build/$(APP_NAME).app
-INSTALL_BUNDLE := /Applications/$(APP_NAME).app
-VERSION := 1.2.0
-RELEASE_ARCHIVE := release/Codex-Halo-$(VERSION).zip
+# Starscream.app: the Swift app plus the built card page.
+# The page uses the answer view, question form and editor of Sutragana, so a build needs a Sutragana checkout. The app does not.
+SUTRAGANA ?= $(HOME)/Code/Personal/sutragana
+BUNDLE := build/Starscream.app
+INSTALLED := /Applications/Starscream.app
+IDENTIFIER := com.yeshwanth.Starscream
 
-.PHONY: build test package release install clean
+.PHONY: links web test bundle install
 
-build:
-	swift build -c release
+links:
+	@[ -d "$(SUTRAGANA)/frontend/node_modules" ] || { echo "Set SUTRAGANA to a Sutragana checkout with frontend/node_modules"; exit 1; }
+	@ln -sfn "$(SUTRAGANA)/frontend/node_modules" web/node_modules
+	@ln -sfn "$(SUTRAGANA)/frontend/src" web/sutragana
 
-test:
+web: links
+	cd web && node_modules/.bin/tsc -p . && node_modules/.bin/vite build --logLevel warn
+
+test: links
 	swift test
+	node --test web/*.test.ts
 
-package: build
-	rm -rf "$(APP_BUNDLE)"
-	mkdir -p "$(APP_BUNDLE)/Contents/MacOS"
-	cp Resources/Info.plist "$(APP_BUNDLE)/Contents/Info.plist"
-	cp .build/release/CodexHalo "$(APP_BUNDLE)/Contents/MacOS/"
-	cp .build/release/CodexHaloTrigger "$(APP_BUNDLE)/Contents/MacOS/"
-	mkdir -p "$(APP_BUNDLE)/Contents/Resources"
-	install -m 755 Resources/claude-halo-hook.sh "$(APP_BUNDLE)/Contents/Resources/"
-	codesign --force --deep --sign - -r='designated => identifier "com.yeshwanth.CodexHalo"' "$(APP_BUNDLE)"
+bundle: web
+	swift build -c release
+	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
+	cp Resources/Info.plist "$(BUNDLE)/Contents/Info.plist"
+	cp .build/release/Starscream "$(BUNDLE)/Contents/MacOS/Starscream"
+	install -m 755 Resources/*.sh "$(BUNDLE)/Contents/Resources/"
+	rsync -a --delete build/web/ "$(BUNDLE)/Contents/Resources/web/"
+	@# The fixed requirement keeps the login item and the permissions of an app that has no developer certificate.
+	codesign --force --sign - -r='designated => identifier "$(IDENTIFIER)"' "$(BUNDLE)"
 
-release: test package
-	mkdir -p release
-	rm -f "$(RELEASE_ARCHIVE)" "$(RELEASE_ARCHIVE).sha256"
-	ditto -c -k --sequesterRsrc --keepParent "$(APP_BUNDLE)" "$(RELEASE_ARCHIVE)"
-	shasum -a 256 "$(RELEASE_ARCHIVE)" > "$(RELEASE_ARCHIVE).sha256"
-
-install: test package
-	mkdir -p /Applications
-	rm -rf "$(INSTALL_BUNDLE)"
-	ditto "$(APP_BUNDLE)" "$(INSTALL_BUNDLE)"
-	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-config
-	"$(INSTALL_BUNDLE)/Contents/MacOS/CodexHaloTrigger" --install-claude-config
-	-pkill -x CodexHalo
-	sleep 1
-	open "$(INSTALL_BUNDLE)"
-
-clean:
-	swift package clean
-	rm -rf build
+# Quits the running app, installs the bundle, connects the hooks and opens the app.
+install: bundle
+	@osascript -e 'if application id "$(IDENTIFIER)" is running then tell application id "$(IDENTIFIER)" to quit' >/dev/null 2>&1 || true
+	@for i in $$(seq 1 40); do pgrep -xq Starscream || break; sleep 0.25; done
+	rsync -a --delete "$(BUNDLE)/" "$(INSTALLED)/"
+	"$(INSTALLED)/Contents/Resources/connect-hooks.sh" claude connect
+	"$(INSTALLED)/Contents/Resources/connect-hooks.sh" codex connect
+	open "$(INSTALLED)"
+	@for i in $$(seq 1 40); do curl -sf http://127.0.0.1:19422/health && echo && exit 0; sleep 0.25; done; echo "Starscream did not answer on port 19422"; exit 1
