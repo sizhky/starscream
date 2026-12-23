@@ -246,7 +246,7 @@ html.desk-page body { background: transparent; }
 
 .desk-sheet header { display: flex; align-items: flex-start; gap: 2px; padding: 6px 2px 2px 8px; }
 .desk[data-look="glass"] .desk-sheet header { padding: 10px 8px 9px 16px; border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
-.desk-sheet header > div { flex: 1; min-width: 0; padding-right: 8px; cursor: auto; -webkit-user-select: text; user-select: text; }
+.desk-sheet header > div { flex: 1; min-width: 0; position: relative; padding-right: 8px; cursor: auto; -webkit-user-select: text; user-select: text; }
 .desk-sheet h3 { margin: 0; font-family: var(--desk-head); font-size: var(--desk-title); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .desk-sheet header p { margin: 4px 0 0; overflow: hidden; color: var(--label-2); font-family: var(--desk-words); font-size: var(--type-sm); text-overflow: ellipsis; white-space: nowrap; }
 /* The dot has the colour of the glow, so the glow has a name. */
@@ -260,7 +260,7 @@ html.desk-page body { background: transparent; }
 .desk-tile { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--desk-tile); cursor: auto; }
 .desk[data-look="cockpit"] .desk-tile { border-left: 2px solid var(--accent); }
 .desk[data-look="conversation"] .desk-tile { border-bottom-left-radius: 4px; }
-.desk-thread { flex: 1; min-height: 0; padding: 14px 18px; overflow-y: auto; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent); -webkit-user-select: text; user-select: text; }
+.desk-thread { position: relative; flex: 1; min-height: 0; padding: 14px 18px; overflow-y: auto; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent); -webkit-user-select: text; user-select: text; }
 .desk-thread .answer { font-size: inherit; }
 .desk-thread .answer :is(h1, h2, h3, h4, h5, h6) { color: var(--desk-sub); font-family: var(--desk-head); font-weight: 600; }
 .desk-question { max-height: 6lh; margin-bottom: 12px; overflow-y: auto; color: var(--question); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -268,12 +268,16 @@ html.desk-page body { background: transparent; }
 .desk-thread .answer input { pointer-events: none; }
 .desk-wants { margin: 0 0 8px; }
 
-/* Selected text copies itself, and a rainbow runs around it once (Copied.tsx). */
-.desk-card ::selection { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.desk-copied { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; animation: desk-copied 1.3s ease-out both; }
-.desk-rainbow { animation: desk-rainbow 0.5s linear infinite; }
-@keyframes desk-copied { 0% { opacity: 0; } 12%, 65% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes desk-rainbow { to { transform: translateX(120px); } }
+/* Selected text copies itself, and a rainbow runs along its edge once (Copied.tsx). We draw the selection, so WebKit's own is clear there. */
+.desk-form ::selection { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+:is(.desk-thread, .desk-sheet header > div) :not(.desk-form *)::selection { background: transparent; }
+.desk-selected, .desk-copied { position: absolute; top: 0; left: 0; z-index: 2; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+/* It lies over the text, because a code block would cover it. The blend tints only what is behind the letters. */
+.desk-selected { mix-blend-mode: multiply; }
+.desk-selected path { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+@media (prefers-color-scheme: dark) { .desk-selected { mix-blend-mode: screen; } }
+.desk-copied path { fill: none; stroke-width: 2.5px; animation: desk-copied 1.2s ease-in both; }
+@keyframes desk-copied { 0% { stroke-width: 5px; } 18% { stroke-width: 2.5px; } 65% { opacity: 1; } 100% { opacity: 0; } }
 .desk-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* A question form follows the answer in the same scroller, so both have the whole tile. Only a reply field or an approval stays below it. */
@@ -321,5 +325,5 @@ html.desk-page body { background: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desk-rainbow, .desk-card, .desk-card::before, .desk-card::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
+  .desk-card, .desk-card::before, .desk-card::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
 }

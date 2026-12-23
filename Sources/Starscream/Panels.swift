@@ -58,6 +58,19 @@ final class Panels {
     private func follow() { panels.values.forEach { $0.follow() } }
     func tellLook() { panels.values.forEach { $0.tellLook() } }
 
+    /// When the settings window opened, or nil. Until it closes, the page shows test cards of every kind (web/samples.ts).
+    private(set) var testing: String?
+    private var watch: Timer?
+
+    func test(_ on: Bool) {
+        guard on != (testing != nil) else { return }
+        testing = on ? String(Int(Date().timeIntervalSince1970)) : nil
+        panels.values.forEach { $0.tellTests() }
+        watch?.invalidate()
+        // Our own app is in front now, and macOS then sends pointer moves only to its own windows.
+        watch = on ? Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in MainActor.assumeIsolated { Panels.shared.follow() } } : nil
+    }
+
     static var monitors: [(id: String, screen: NSScreen)] {
         NSScreen.screens.compactMap { screen in screen.monitorID.map { ($0, screen) } }
     }
@@ -204,6 +217,7 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // MARK: Page
 
     func tellLook() { tell("look", Preferences.shared.look.rawValue) }
+    func tellTests() { tell("tests", Panels.shared.testing) }
 
     private static func rect(_ box: Any?) -> CGRect? {
         (box as? [String: Double]).map { CGRect(x: $0["x"] ?? 0, y: $0["y"] ?? 0, width: $0["w"] ?? 0, height: $0["h"] ?? 0) }
@@ -217,7 +231,9 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any] else { return }
         switch body["type"] as? String {
-        case "ready": tellLook()
+        case "ready":
+            tellLook()
+            if Panels.shared.testing != nil { tellTests() }
         case "type":
             panel.makeKey()
             panel.makeFirstResponder(web)

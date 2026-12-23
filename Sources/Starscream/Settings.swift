@@ -87,11 +87,13 @@ struct SettingsView: View {
             if let problem = preferences.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
-            Section("Cards") {
+            Section {
                 Picker("Look", selection: $preferences.look) {
                     ForEach(Look.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
                 .pickerStyle(.segmented)
+            } header: { Text("Cards") } footer: {
+                Text("Test cards of every kind are on the screen edge while this window is open. They reach no app. Open this window again to bring back the ones you used.")
             }
             Section("Monitors") {
                 Toggle("All monitors", isOn: Binding(

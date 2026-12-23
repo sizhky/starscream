@@ -9,9 +9,10 @@ import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
 import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
-import { Copied, useCopyOnSelect } from './Copied.tsx';
+import { Selected } from './Copied.tsx';
 import { useGlass, type Pane } from './glass.ts';
 import { AlertIcon, QuestionIcon, ToolLogo } from './icons.tsx';
+import { sampleAct, samples } from './samples.ts';
 import { ProseInput } from '@sutragana/LivePreviewEditor.tsx';
 import { detail, json, send, store, storedJson, viewProject } from '@sutragana/native.ts';
 import { readingLine, wheelPx } from '@sutragana/readingLine.ts';
@@ -153,7 +154,9 @@ function Answer({ card, asks, form }: { card: DeskCard; asks: boolean; form: Rea
 }
 
 export function Desk() {
-    const [cards, setCards] = useState<DeskCard[]>([]);
+    const [real, setReal] = useState<DeskCard[]>([]);
+    const [tests, setTests] = useState<DeskCard[]>([]);  // On the desk while the settings window is open.
+    const cards = useMemo(() => [...real, ...tests], [real, tests]);
     const [gone, setGone] = useState<string[]>([]);
     const [seen, setSeen] = useState<string[]>(() => storedJson(SEEN_KEY, []));
     const [open, setOpen] = useState<string | null>(null);
@@ -168,6 +171,7 @@ export function Desk() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState<string | null>(null);
     const latest = useRef<DeskCard[]>([]);
+    useLayoutEffect(() => { latest.current = cards; }, [cards]);
 
     const channel = useRef<BroadcastChannel | null>(null);
     const hear = useCallback((news: News) => {
@@ -194,6 +198,7 @@ export function Desk() {
     const dismiss = useCallback(async (card: DeskCard) => {
         const id = stamp(card);
         tell({ gone: id });
+        if (card.sample) return;
         const res = await send(`/desk?${new URLSearchParams({ tool: card.tool, session: card.session, at: card.at })}`, { method: 'DELETE' });
         if (!res.ok) tell({ back: id });
     }, [tell]);
@@ -205,8 +210,7 @@ export function Desk() {
             if (ended) return;
             if (text && text !== last) {
                 last = text;
-                latest.current = JSON.parse(text);
-                setCards(latest.current);
+                setReal(JSON.parse(text));
             }
             timer = window.setTimeout(poll, POLL_MS);
         };
@@ -229,8 +233,7 @@ export function Desk() {
         shell?.postMessage({ type: 'hot', box: sizing ? { x: 0, y: 0, ...size } : held && { x: held.x - GRIP, y: held.y - GRIP, w: held.w + 2 * GRIP, h: held.h + 2 * GRIP } });
     }, [held, sizing, size]);
     const root = useGlass(look === 'glass', drawGlass);
-    const { marked, unmark, selecting } = useCopyOnSelect(copyText);
-    useEffect(unmark, [open, box, unmark]);
+    const selecting = useRef(false);
 
     /** Opens a card, or none. The card it closes was read, so it stops glowing; a question glows until it is answered. */
     const shownKey = useRef<string | null>(null);
@@ -280,14 +283,22 @@ export function Desk() {
             preview.current = window.setTimeout(() => show(null), PREVIEW_MS);
         };
     }, [look, placed, open, show]);
+    /** Puts the test cards on the desk, or takes them off. `at` is when the settings window opened. */
+    const test = useCallback((at: string | null) => {
+        setTests(at ? samples(at) : []);
+        setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([key]) => !key.includes(':sample-'))));
+        if (!at && shownKey.current?.includes(':sample-')) { aim.current.key = null; show(null); }
+    }, [show]);
     useEffect(() => {
         const moved = (e: Event) => point.current((e as CustomEvent).detail);
+        const tested = (e: Event) => test((e as CustomEvent).detail);
         const styled = (e: Event) => restyle.current(lookOf((e as CustomEvent).detail));
         const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { aim.current.key = null; show(null); } };
         const mouse = (e: PointerEvent) => point.current({ x: e.clientX, y: e.clientY });
         const resized = () => setSize({ w: window.innerWidth, h: window.innerHeight });
         window.addEventListener('starscream:pointer', moved);
         window.addEventListener('starscream:look', styled);
+        window.addEventListener('starscream:tests', tested);
         window.addEventListener('keydown', escape);
         window.addEventListener('resize', resized);
         if (!shell) window.addEventListener('pointermove', mouse);
@@ -295,11 +306,12 @@ export function Desk() {
         return () => {
             window.removeEventListener('starscream:pointer', moved);
             window.removeEventListener('starscream:look', styled);
+            window.removeEventListener('starscream:tests', tested);
             window.removeEventListener('keydown', escape);
             window.removeEventListener('resize', resized);
             window.removeEventListener('pointermove', mouse);
         };
-    }, [show]);
+    }, [show, test]);
 
     /** Every card takes the new size, and this monitor keeps it. */
     const saveSize = (next: Size) => {
@@ -327,7 +339,8 @@ export function Desk() {
     const close = () => { aim.current.key = null; show(null); };
     /** Runs one action. A reply or a jump can take seconds, so its card leaves first and comes back only with a reason why it failed.
      *  A decision takes milliseconds, so its card waits for the result and keeps the form as the user filled it. */
-    const run: Act = async (card, action, words = '') => {
+    const run: Act = async (card, live, words = '') => {
+        const action = card.sample ? () => sampleAct(card) : live;
         const key = cardKey(card), id = stamp(card);
         if (card.ask) {
             if (busy) return;
@@ -352,7 +365,7 @@ export function Desk() {
     };
     const visit = (card: DeskCard) => {
         if (!card.can.includes('open')) return;
-        const go = () => act('open', named(card));
+        const go = () => card.sample ? sampleAct(card) : act('open', named(card));
         // An ask or unsent work still waits after the jump, so its card stays.
         if (card.ask || unsent.current(card)) void go().then((error) => setErrors((all) => ({ ...all, [stamp(card)]: error })));
         else void run(card, go);
@@ -374,7 +387,7 @@ export function Desk() {
                 if (isOpen) viewProject(card.tool === 'sutragana' ? card.project_id || 'library' : 'starscream');  // Its images load from there, and an image the user pastes goes there.
                 return (
                     <article key={key} data-pane={key} data-event={error ? 'failed' : card.event} aria-label={`${card.project}, ${card.title}: ${word}`}
-                        className={`desk-card${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}${!error && seen.includes(stamp(card)) ? ' seen' : ''}`}
+                        className={`desk-card${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}${!error && (card.read || seen.includes(stamp(card))) ? ' seen' : ''}`}
                         style={{
                             '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': colour, '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`,
                             // The open card lies under the others, so its bigger glow does not wash out their bands.
@@ -400,11 +413,11 @@ export function Desk() {
                         </div>
                         {isOpen && EDGES.map((edge) => <div key={edge} className="desk-grip" data-edge={edge} title="Drag to resize every card. Double-click to reset."
                             onPointerDown={(e) => resize(e, edge)} onDoubleClick={() => { setTop(null); saveSize(START); }} />)}
-                        {isOpen && marked && <Copied key={marked.n} marked={marked} onEnd={unmark} />}
                         {isOpen && sizing && <output className="desk-size">{Math.round(box.w)} × {Math.round(box.h)}</output>}
                     </article>
                 );
             })}
+            <Selected copy={copyText} selecting={selecting} />
         </div>
     );
 }

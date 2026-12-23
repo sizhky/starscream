@@ -2,7 +2,7 @@
 
 Starscream shows a glowing card at the edge of your screen when an AI agent finishes, fails or needs you.
 Point at a card to read the answer. Then reply, approve or jump to its window from there. Only the Open icon at the top jumps.
-Select text on a card to copy it. A rainbow around the text shows that it was copied.
+Select text on a card to copy it. A rainbow along the edge of the selection shows that it was copied.
 
 It works with Claude Code, Codex, Claude desktop, Codex desktop and Sutragana. No client needs another one to run.
 
@@ -23,6 +23,7 @@ Set `SUTRAGANA=<path>` if yours is not in `~/Code/Personal/sutragana`. The insta
 
 Open the star in the menu bar, then **Settings**: the look, the monitors, the clients and start at login.
 A new look applies at once, and the newest card slides out for 4 seconds to show it.
+While the window is open, the screen edge also shows test cards of every kind (`web/samples.ts`). Their buttons reach no app.
 
 ## What a card can do
 
