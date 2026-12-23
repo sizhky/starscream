@@ -110,7 +110,7 @@ html.desk-page body { background: transparent; }
   --desk-paper: light-dark(#eef0f5, #232634);
   --desk-tile: light-dark(rgb(255 255 255 / 0.7), rgb(18 20 30 / 0.74));
   --desk-ink: light-dark(#14161f, #ffffff);
-  --desk-mute: light-dark(rgb(20 22 31 / 0.8), rgb(255 255 255 / 0.84));
+  --desk-mute: light-dark(rgb(20 22 31 / 0.94), rgb(255 255 255 / 0.97));
   --desk-code: light-dark(rgb(20 22 31 / 0.08), rgb(255 255 255 / 0.1));
   --accent: var(--desk-ink);
   --desk-on: light-dark(#ffffff, #1a1c28);
@@ -203,9 +203,11 @@ html.desk-page body { background: transparent; }
   clip-path: var(--desk-shape);
   background: var(--desk-paper);
 }
-/* The app draws these parts under the page, so here they are empty (glass.ts, PARTS). */
+/* The app draws one pane under the whole card and one under the band (glass.ts), so here every part is empty. */
 .desk[data-look="glass"][data-shell] :is(.desk-chip, .desk-paper, .desk-band, .desk-sheet header, .desk-tile, .desk-compose, .desk-error) { background: transparent; }
-.desk[data-look="glass"][data-shell] :is(.desk-chip, .desk-compose:not(:focus-within)) { border-color: transparent; }
+.desk[data-look="glass"][data-shell] .desk-chip { border-color: transparent; }
+/* What lies behind stays in sight, so the words carry their own shade. */
+.desk[data-look="glass"][data-shell] :is(.desk-sheet, .desk-chip) { --shade: light-dark(rgb(255 255 255 / 0.75), rgb(8 9 14 / 0.75)); text-shadow: 0 0 2px var(--shade), 0 0 7px var(--shade); }
 
 .desk-band { position: relative; flex: none; width: var(--band); overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--kind); color: var(--desk-sign); }
 .desk[data-look="conversation"] .desk-band { border-radius: 999px; }
@@ -316,7 +318,7 @@ html.desk-page body { background: transparent; }
 .desk-form .question-other { min-height: 34px; padding: 6px 12px; border-color: var(--separator); border-radius: min(var(--desk-tile-radius), 14px); background: none; font-size: inherit; -webkit-user-select: text; user-select: text; }
 .desk-form .question-other:focus-within { border-color: var(--accent); }
 .desk-error { margin: 0; padding: 0 8px; color: var(--destructive); font-size: var(--type-sm); }
-.desk[data-look="glass"] .desk-error { padding: 7px 12px; border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
+.desk[data-look="glass"] .desk-error { padding: 7px 12px; color: var(--label); border-radius: var(--desk-tile-radius); background: var(--desk-tile); }
 /* The shared tick is white, and every look's accent is light in dark mode. */
 @media (prefers-color-scheme: dark) {
   .desk-form .question-option[role='checkbox'][aria-checked='true'] .question-label::before {
