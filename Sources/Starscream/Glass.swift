@@ -50,11 +50,16 @@ final class GlassHost: NSView {
         CATransaction.commit()
     }
 
+    /// Gives every card the frost that the user just chose.
+    func refrost() {
+        for (pane, view) in views.values where pane.role == .sheet { view.tintColor = Self.veil(Preferences.shared.frost) }
+    }
+
     private func draw(_ pane: Pane, in view: NSGlassEffectView) {
         // Regular glass blurs what lies behind to a flat grey. Clear glass burns the colour of a band.
         view.style = pane.role == .sheet ? .clear : .regular
         view.tintColor = switch pane.role {
-        case .sheet: Self.veil
+        case .sheet: Self.veil(Preferences.shared.frost)
         case .band: pane.tint.flatMap(Self.colour)
         }
         view.cornerRadius = min(pane.radius, pane.w / 2, pane.h / 2)
@@ -64,10 +69,13 @@ final class GlassHost: NSView {
     }
 
     /// Keeps text on the card readable over a white app in dark mode, and over a black app in light mode.
+    /// Frost runs from 0, bare glass, to 1, a solid card. White needs more than navy: the default 0.4 gives it 0.5.
     /// At 0.6 the dark one made a card over a dark app look solid (30 against 31 of 255). The sheen and the shade of the words in desk.css make up for less.
-    private static let veil = NSColor(name: nil) { look in
-        look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.4) : NSColor(white: 1, alpha: 0.5)
+    private static func veil(_ frost: Double) -> NSColor {
+        NSColor(name: nil) { look in
+            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 0.06, green: 0.07, blue: 0.11, alpha: frost) : NSColor(white: 1, alpha: pow(frost, 0.75))
+        }
     }
 
     /// "#5ee29a" as a colour.

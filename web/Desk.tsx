@@ -270,12 +270,17 @@ export function Desk() {
             aim.current = { key, timer: key === open ? 0 : window.setTimeout(() => show(key), key ? OPEN_MS : CLOSE_MS) };
         };
     }, [placed, open, box, size.w, show, sizing, selecting]);
-    /** Draws every card in the look that the user chose. A closed card shows little of a look, so the newest one slides out for a moment. */
+    /** Draws every card in the look that the user chose. */
     const restyle = useRef<(next: Look) => void>(() => {});
+    /** A closed card shows little of a look or its frost, so the newest one slides out for a moment. */
+    const slideOut = useRef(() => {});
     useLayoutEffect(() => {
         restyle.current = (next) => {
             if (next === look) return;  // The app repeats the look when the page is ready.
             setLook(next);
+            slideOut.current();
+        };
+        slideOut.current = () => {
             const newest = placed.reduce<DeskCard | null>((a, { card }) => a && a.at >= card.at ? a : card, null);
             if (!newest || (open && !preview.current)) return;
             clearTimeout(preview.current);
@@ -293,11 +298,13 @@ export function Desk() {
         const moved = (e: Event) => point.current((e as CustomEvent).detail);
         const tested = (e: Event) => test((e as CustomEvent).detail);
         const styled = (e: Event) => restyle.current(lookOf((e as CustomEvent).detail));
+        const frosted = () => slideOut.current();
         const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { aim.current.key = null; show(null); } };
         const mouse = (e: PointerEvent) => point.current({ x: e.clientX, y: e.clientY });
         const resized = () => setSize({ w: window.innerWidth, h: window.innerHeight });
         window.addEventListener('starscream:pointer', moved);
         window.addEventListener('starscream:look', styled);
+        window.addEventListener('starscream:frost', frosted);
         window.addEventListener('starscream:tests', tested);
         window.addEventListener('keydown', escape);
         window.addEventListener('resize', resized);
@@ -306,6 +313,7 @@ export function Desk() {
         return () => {
             window.removeEventListener('starscream:pointer', moved);
             window.removeEventListener('starscream:look', styled);
+            window.removeEventListener('starscream:frost', frosted);
             window.removeEventListener('starscream:tests', tested);
             window.removeEventListener('keydown', escape);
             window.removeEventListener('resize', resized);

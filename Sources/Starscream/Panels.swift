@@ -57,6 +57,7 @@ final class Panels {
     private var started = false
     private func follow() { panels.values.forEach { $0.follow() } }
     func tellLook() { panels.values.forEach { $0.tellLook() } }
+    func refrost() { panels.values.forEach { $0.refrost() } }
 
     /// When the settings window opened, or nil. Until it closes, the page shows test cards of every kind (web/samples.ts).
     private(set) var testing: String?
@@ -217,6 +218,11 @@ final class CardPanel: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // MARK: Page
 
     func tellLook() { tell("look", Preferences.shared.look.rawValue) }
+    /// The page slides a card out to show the frost.
+    func refrost() {
+        glass.refrost()
+        tell("frost", Preferences.shared.frost)
+    }
     func tellTests() { tell("tests", Panels.shared.testing) }
 
     private static func rect(_ box: Any?) -> CGRect? {
