@@ -51,15 +51,6 @@ const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(M
 export const SHARE = 1 / 6;
 export const restHeight = (height: number, share = SHARE) => Math.round(height * share);
 export const shareOf = (value: unknown) => clamp(Number(value) || SHARE, 0.08, 0.4);
-/** What the chips and the gaps leave for the cards. */
-const freeHeight = (projects: number, height: number) => height - 24 - projects * (CHIP + GAP);
-/** The same on a crowded edge: all cards get shorter together, so the front ones do not squash those behind them. */
-export function closedHeight(cards: DeskCard[], height: number, share = SHARE): number {
-    const rest = restHeight(height, share), projects = new Set(cards.map((c) => c.project)).size;
-    if (!projects) return rest;
-    return Math.min(rest, Math.max(72, Math.floor(freeHeight(projects, height) / (projects + 0.85 * (cards.length - projects)))));
-}
-
 /** One reply of one session: a newer reply of that session is a new stamp. */
 export const stamp = (c: DeskCard) => `${c.tool}:${c.session}@${c.at}`;
 /** Sub-agents of one session can ask at the same time, so an ask has its own card. */
@@ -75,16 +66,22 @@ export function heading(c: DeskCard, app: string): { title: string; place: strin
 }
 
 /** The cards in one pile per project. The order does not depend on time, so a new answer never moves a card to another pile.
- *  Cards of a pile overlap. When the screen runs out they lie closer together, and then the piles overlap too. */
-export function piles(cards: DeskCard[], height: number, rest = closedHeight(cards, height)): Pile[] {
+ *  Every card keeps its height. On a crowded edge they overlap more, and then the piles overlap too. */
+export function piles(cards: DeskCard[], height: number, rest = restHeight(height)): Pile[] {
     const projects = [...new Set(cards.map((c) => c.project))].sort();
-    const behind = cards.length - projects.length, free = freeHeight(projects.length, height);
-    // `last` is what shows of the front card of a pile, `slot` of each card behind it.
+    const behind = cards.length - projects.length, fronts = projects.length - 1;
+    // What the chips and the gaps leave for the cards.
+    const free = height - 24 - projects.length * (CHIP + GAP);
+    // The lowest card shows whole and the others share the rest alike: `slot` of a card behind another, `front` of the front card of a pile.
+    // With too many cards for that, the lowest one runs off the screen.
     const least = Math.max(10, Math.min(34, free / Math.max(1, cards.length)));
-    const last = Math.max(least, Math.min(rest, (free - behind * least) / Math.max(1, projects.length)));
-    const slot = Math.max(least, Math.min(rest * 0.85, (free - projects.length * last) / Math.max(1, behind)));
+    const part = (room: number, among: number, most: number) => Math.max(least, Math.min(most, room / Math.max(1, among)));
+    const slot = part(free - rest, cards.length - 1, rest * 0.85);
+    const front = part(free - rest - behind * slot, fronts, rest);
+    const lowest = part(free - behind * slot - fronts * front, 1, rest);
     let y = TOP;
-    return projects.map((project) => {
+    return projects.map((project, p) => {
+        const last = p === fronts ? lowest : front;
         const mine = cards.filter((c) => c.project === project).sort((a, b) => cardKey(a) < cardKey(b) ? -1 : 1);
         const top = y + CHIP;
         const pile = { project, y, cards: mine.map((card, i) => ({ card, y: top + i * slot, end: top + i * slot + (i === mine.length - 1 ? last : slot) })) };
@@ -118,8 +115,12 @@ export function bandFit(seen: number, height: number): { shows: number; run: num
     return { shows, run: run < 30 ? 0 : run, logo };
 }
 
-/** The height of a closed glass card of which `seen` px are in sight. Glass shows what lies under it, so these cards lie one below the other. */
-export const glassHeight = (seen: number, rest: number, front: boolean) => Math.round(Math.min(rest, Math.max(34, front ? seen : seen - 8)));
+/** A closed glass card ends just under the card that covers it, `next` px below its top, because glass shows what lies under it.
+ *  `under` is the part below that card's edge: as long as its round corner, so no gap shows there. */
+export function glassHeight(rest: number, next = Infinity): { low: number; under: number } {
+    const low = Math.round(Math.min(rest, next + 28));
+    return { low, under: Math.max(0, Math.round(low - next)) };
+}
 
 /** The outline of selected text as one SVG path. The lines of a paragraph touch and share an outline; it runs 3 px outside the text. */
 export function outline(rects: Box[]): string {
