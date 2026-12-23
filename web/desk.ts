@@ -169,15 +169,6 @@ function rounded(points: number[][]): string {
     }).join('') + 'Z';
 }
 
-/** When a new card pulses, 0..1 of a beat: a step after the card above it, or midway in the wider gap between its two neighbours. */
-export function beat(above?: number, below?: number): number {
-    const turn = (x: number) => ((x % 1) + 1) % 1, STEP = 0.2;
-    if (above === undefined) return below === undefined ? 0 : turn(below - STEP);
-    if (below === undefined) return turn(above + STEP);
-    const gap = turn(below - above) || 1;
-    return gap >= 0.5 ? turn(above + gap / 2) : turn(below + (1 - gap) / 2);
-}
-
 /** The card the pointer asks for: the open card while the pointer is on it, else the card at that height of the edge. */
 export function cardAt(point: { x: number; y: number } | null, placed: Placed[], open: string | null, box: Box | null, width: number): string | null {
     if (!point) return null;

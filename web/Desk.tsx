@@ -7,7 +7,7 @@ import { AnswerPieces, CanvasCards, imageField, NO_STEPS } from '@sutragana/Answ
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
-import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
+import { answersOf, BAND, bandFit, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
 import { Selected } from './Copied.tsx';
 import { useGlass, type Pane } from './glass.ts';
@@ -21,7 +21,7 @@ import { readingLine, wheelPx } from '@sutragana/readingLine.ts';
 
 const PLUGINS = [remarkGfm, remarkCancelled, remarkTodoTail, remarkSoftBreaks, remarkMath];
 const NO_BRANCHES = new Set<string>();
-const POLL_MS = 3000, OPEN_MS = 120, CLOSE_MS = 300, TILT = 6, BEAT_S = 2.4, PREVIEW_MS = 4000;
+const POLL_MS = 3000, OPEN_MS = 120, CLOSE_MS = 300, TILT = 6, PREVIEW_MS = 4000;
 const SEEN_KEY = 'starscream-seen';
 /** One card size per monitor. The app names the monitor in ?monitor (Panels.swift). */
 const PARAMS = new URLSearchParams(window.location.search);
@@ -104,19 +104,6 @@ function Band({ word, Glyph, question, tool, app, fit: { run, logo }, onCut }: {
     useLayoutEffect(() => { const el = words.current; if (el) onCut?.(el.scrollHeight > el.clientHeight + 2); }, [question, run, onCut]);
     return <div className={`desk-band${logo === 'beside' ? ' short' : ''}`} title={word}><Glyph className="desk-kind" /><span style={{ width: run }}><i ref={words}>{question}</i></span>
         <ToolLogo tool={tool} className="desk-logo" role="img" aria-label={app} /></div>;
-}
-
-/** When each card on the desk pulses. A card keeps its delay for as long as it lies there, so its pulse never jumps. */
-const beats = new Map<string, { phase: number; delay: string }>();
-function timeBeats(placed: Placed[]) {
-    const keys = placed.map((p) => cardKey(p.card));
-    for (const key of beats.keys()) if (!keys.includes(key)) beats.delete(key);
-    keys.forEach((key, i) => {
-        if (beats.has(key)) return;
-        const phase = beat(beats.get(keys[i - 1])?.phase, beats.get(keys[i + 1])?.phase);
-        beats.set(key, { phase, delay: `${-((performance.now() / 1000 + phase * BEAT_S) % BEAT_S)}s` });
-    });
-    return new Map(beats);
 }
 
 function Answer({ card, asks, form }: { card: DeskCard; asks: boolean; form: ReactNode }) {
@@ -255,7 +242,10 @@ export function Desk() {
     const rest = restHeight(size.h, share);
     const laid = useMemo(() => piles(shown, size.h, rest), [shown, size.h, rest]);
     const placed = useMemo(() => laid.flatMap((p) => p.cards), [laid]);
-    const timed = useMemo(() => timeBeats(placed), [placed]);
+    // Every glow starts at the zero of the page's clock, so only its place on the desk (--lag) sets when it pulses.
+    useLayoutEffect(() => {
+        for (const a of document.getAnimations()) if ((a as CSSAnimation).animationName === 'desk-breathe') a.startTime = 0;
+    }, [placed]);
     const opened = placed.find((p) => cardKey(p.card) === open);
     const openY = opened?.y;
     const box = useMemo(() => openY === undefined ? null : openBox(openY, size.w, size.h, cardSize, top), [openY, size, cardSize, top]);
@@ -422,7 +412,7 @@ export function Desk() {
         const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && end - over.end) : undefined;
         const fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
         const style = {
-            '--y': `${isOpen ? box.y : end - (glass?.low ?? rest)}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--beat': timed.get(key)?.delay, '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
+            '--y': `${isOpen ? box.y : end - (glass?.low ?? rest)}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
             // The open card lies under the others, so it does not cover their bands.
             width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : placed.length - i,
         } as React.CSSProperties;
@@ -431,8 +421,8 @@ export function Desk() {
 
     return (
         <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${rest}px` } as React.CSSProperties}>
-            {/* Every glow lies under every card, so none falls on a neighbour. */}
-            <div className="desk-glows">{lying.map(({ key, state, style }) => <div key={key} className={`desk-glow${state}`} style={style} />)}</div>
+            {/* Every glow lies under every card, so none falls on a neighbour. Each pulses a little after the one above it, and all of them share one turn. */}
+            <div className="desk-glows">{lying.map(({ key, state, style }, i) => <div key={key} className={`desk-glow${state}`} style={{ ...style, '--lag': i / lying.length } as React.CSSProperties} />)}</div>
             {lying.map(({ card, key, isOpen, fit, style, state }) => {
                 const error = errors[stamp(card)] ?? '';
                 const app = TOOLS[card.tool] ?? card.tool, head = heading(card, app);
