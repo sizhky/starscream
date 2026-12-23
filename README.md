@@ -21,6 +21,7 @@ Set `SUTRAGANA=<path>` if yours is not in `~/Code/Personal/sutragana`. The insta
 ## Settings
 
 Open the star in the menu bar, then **Settings**: the look, the monitors, the clients and start at login.
+A new look applies at once, and the newest card slides out for 4 seconds to show it.
 
 ## What a card can do
 
