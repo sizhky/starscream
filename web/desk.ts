@@ -47,8 +47,18 @@ const SIGN = 36, LOGO = 40;
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(Math.max(low, high), x));
 
-/** The height of a closed card: a sixth of the screen. */
-export const restHeight = (height: number) => Math.round(height / 6);
+/** The height of a closed card: a share of the screen, which the user sets (Settings.swift, closedHeight). */
+export const SHARE = 1 / 6;
+export const restHeight = (height: number, share = SHARE) => Math.round(height * share);
+export const shareOf = (value: unknown) => clamp(Number(value) || SHARE, 0.08, 0.4);
+/** What the chips and the gaps leave for the cards. */
+const freeHeight = (projects: number, height: number) => height - 24 - projects * (CHIP + GAP);
+/** The same on a crowded edge: all cards get shorter together, so the front ones do not squash those behind them. */
+export function closedHeight(cards: DeskCard[], height: number, share = SHARE): number {
+    const rest = restHeight(height, share), projects = new Set(cards.map((c) => c.project)).size;
+    if (!projects) return rest;
+    return Math.min(rest, Math.max(72, Math.floor(freeHeight(projects, height) / (projects + 0.85 * (cards.length - projects)))));
+}
 
 /** One reply of one session: a newer reply of that session is a new stamp. */
 export const stamp = (c: DeskCard) => `${c.tool}:${c.session}@${c.at}`;
@@ -66,10 +76,9 @@ export function heading(c: DeskCard, app: string): { title: string; place: strin
 
 /** The cards in one pile per project. The order does not depend on time, so a new answer never moves a card to another pile.
  *  Cards of a pile overlap. When the screen runs out they lie closer together, and then the piles overlap too. */
-export function piles(cards: DeskCard[], height: number): Pile[] {
+export function piles(cards: DeskCard[], height: number, rest = closedHeight(cards, height)): Pile[] {
     const projects = [...new Set(cards.map((c) => c.project))].sort();
-    const rest = restHeight(height), behind = cards.length - projects.length;
-    const free = height - 24 - projects.length * (CHIP + GAP);
+    const behind = cards.length - projects.length, free = freeHeight(projects.length, height);
     // `last` is what shows of the front card of a pile, `slot` of each card behind it.
     const least = Math.max(10, Math.min(34, free / Math.max(1, cards.length)));
     const last = Math.max(least, Math.min(rest, (free - behind * least) / Math.max(1, projects.length)));

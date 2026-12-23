@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
+import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, closedHeight, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
 import { placedAt } from './glass.ts';
 import { samples } from './samples.ts';
 
@@ -23,6 +23,15 @@ test('a closed card shows a sixth of the screen height while there is room', () 
         assert.equal(one.end - one.y, restHeight(height));
         assert.equal(restHeight(height), Math.round(height / 6));
     }
+});
+
+test('the chosen height applies while there is room, and a crowded edge shortens all cards alike', () => {
+    const few = [card('a', 'x')], many = Array.from({ length: 7 }, (_, i) => card(`s${i}`, 'x'));
+    assert.equal(closedHeight(few, 1400, 0.3), 420);
+    assert.equal(closedHeight(many, 1400, 0.1), 140);
+    const rest = closedHeight(many, 1400, 0.4), [pile] = piles(many, 1400, rest);
+    const seen = pile.cards.map((c) => c.end - c.y);
+    assert.ok(rest < 560 && pile.cards.at(-1)!.end <= 1400 && Math.min(...seen) >= 0.84 * Math.max(...seen));
 });
 
 test('twenty cards in five projects fit a laptop screen, each with room for the pointer', () => {

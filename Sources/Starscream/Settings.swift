@@ -13,7 +13,7 @@ enum Look: String, CaseIterable, Identifiable {
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
-    private static let lookKey = "look", frostKey = "frost", monitorsKey = "monitors"
+    private static let lookKey = "look", frostKey = "frost", heightKey = "closedHeight", monitorsKey = "monitors"
 
     // Each reads its stored value here and not in init: an assignment there runs didSet, which asks for `shared` while it is still being made.
     @Published var look = UserDefaults.standard.string(forKey: lookKey).flatMap(Look.init) ?? .cockpit {
@@ -27,6 +27,13 @@ final class Preferences: ObservableObject {
         didSet {
             UserDefaults.standard.set(frost, forKey: Self.frostKey)
             Panels.shared.refrost()
+        }
+    }
+    /// The height of a closed card as a share of the screen height (web/desk.ts, SHARE and shareOf).
+    @Published var closedHeight = UserDefaults.standard.object(forKey: heightKey) as? Double ?? 1.0 / 6 {
+        didSet {
+            UserDefaults.standard.set(closedHeight, forKey: Self.heightKey)
+            Panels.shared.tellHeight()
         }
     }
     /// The chosen monitors' ids. Nil means all of them, also one that is connected later.
@@ -102,6 +109,7 @@ struct SettingsView: View {
                 if preferences.look == .glass {
                     Slider(value: $preferences.frost, in: 0...1) { Text("Frost") } minimumValueLabel: { Text("Clear") } maximumValueLabel: { Text("Solid") }
                 }
+                Slider(value: $preferences.closedHeight, in: 0.08...0.4) { Text("Closed card height") } minimumValueLabel: { Text("Short") } maximumValueLabel: { Text("Tall") }
             } header: { Text("Cards") } footer: {
                 Text("Test cards of every kind are on the screen edge while this window is open. They reach no app. Open this window again to bring back the ones you used.")
             }

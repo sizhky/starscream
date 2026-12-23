@@ -7,7 +7,7 @@ import { AnswerPieces, CanvasCards, imageField, NO_STEPS } from '@sutragana/Answ
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
-import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
+import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, closedHeight, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
 import { Selected } from './Copied.tsx';
 import { useGlass, type Pane } from './glass.ts';
@@ -168,6 +168,7 @@ export function Desk() {
     const [seen, setSeen] = useState<string[]>(() => storedJson(SEEN_KEY, []));
     const [open, setOpen] = useState<string | null>(null);
     const [look, setLook] = useState(() => lookOf(PARAMS.get('look')));
+    const [share, setShare] = useState(() => shareOf(PARAMS.get('height')));  // A closed card's part of the screen height.
     const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
     const [cardSize, setCardSize] = useState<Size>(() => savedSizes()[MONITOR] ?? START);
     const [top, setTop] = useState<number | null>(null);  // Where a resize left the open card.
@@ -246,7 +247,8 @@ export function Desk() {
     useEffect(() => { if (menu) shell?.postMessage({ type: 'type' }); }, [menu]);
 
     const shown = useMemo(() => cards.filter((c) => !gone.includes(stamp(c))), [cards, gone]);
-    const laid = useMemo(() => piles(shown, size.h), [shown, size.h]);
+    const rest = useMemo(() => closedHeight(shown, size.h, share), [shown, size.h, share]);
+    const laid = useMemo(() => piles(shown, size.h, rest), [shown, size.h, rest]);
     const placed = useMemo(() => laid.flatMap((p) => p.cards), [laid]);
     const timed = useMemo(() => timeBeats(placed), [placed]);
     const opened = placed.find((p) => cardKey(p.card) === open);
@@ -326,12 +328,14 @@ export function Desk() {
         const tested = (e: Event) => test((e as CustomEvent).detail);
         const styled = (e: Event) => restyle.current(lookOf((e as CustomEvent).detail));
         const frosted = () => slideOut.current();
+        const grown = (e: Event) => setShare(shareOf((e as CustomEvent).detail));
         const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { aim.current.key = null; show(null); } };
         const mouse = (e: PointerEvent) => point.current({ x: e.clientX, y: e.clientY });
         const resized = () => setSize({ w: window.innerWidth, h: window.innerHeight });
         window.addEventListener('starscream:pointer', moved);
         window.addEventListener('starscream:look', styled);
         window.addEventListener('starscream:frost', frosted);
+        window.addEventListener('starscream:height', grown);
         window.addEventListener('starscream:tests', tested);
         window.addEventListener('keydown', escape);
         window.addEventListener('resize', resized);
@@ -341,6 +345,7 @@ export function Desk() {
             window.removeEventListener('starscream:pointer', moved);
             window.removeEventListener('starscream:look', styled);
             window.removeEventListener('starscream:frost', frosted);
+            window.removeEventListener('starscream:height', grown);
             window.removeEventListener('starscream:tests', tested);
             window.removeEventListener('keydown', escape);
             window.removeEventListener('resize', resized);
@@ -407,7 +412,7 @@ export function Desk() {
     };
 
     return (
-        <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${restHeight(size.h)}px` } as React.CSSProperties}>
+        <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${rest}px` } as React.CSSProperties}>
             {laid.map((pile) => (
                 <div key={pile.project} className="desk-chip" data-pane={pile.project} style={{ transform: `translateY(${pile.y}px)` }} title={pile.project}>
                     {pile.project.slice(0, 2)} {pile.cards.length}
@@ -417,7 +422,7 @@ export function Desk() {
                 const key = cardKey(card), isOpen = key === open && !!box, error = errors[stamp(card)] ?? '', colour = card.colour || '#8a6a32';
                 const app = TOOLS[card.tool] ?? card.tool, head = heading(card, app);
                 const [word, Glyph] = error ? ['Action failed', AlertIcon] as const : KINDS[card.event];
-                const rest = restHeight(size.h), low = look === 'glass' ? glassHeight(end - y, rest, front) : undefined;
+                const low = look === 'glass' ? glassHeight(end - y, rest, front) : undefined;
                 const fit = isOpen ? bandFit(box.h, box.h) : low ? bandFit(low, low) : bandFit(end - y, rest);
                 if (isOpen) viewProject(card.tool === 'sutragana' ? card.project_id || 'library' : 'starscream');  // Its images load from there, and an image the user pastes goes there.
                 return (
