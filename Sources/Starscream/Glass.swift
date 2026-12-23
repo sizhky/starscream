@@ -64,9 +64,10 @@ final class GlassHost: NSView {
     }
 
     /// Keeps text on the card readable over a white app in dark mode, and over a black app in light mode.
+    /// At 0.6 the dark one made a card over a dark app look solid (30 against 31 of 255). The sheen and the shade of the words in desk.css make up for less.
     private static let veil = NSColor(name: nil) { look in
         look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.6) : NSColor(white: 1, alpha: 0.5)
+            ? NSColor(srgbRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.4) : NSColor(white: 1, alpha: 0.5)
     }
 
     /// "#5ee29a" as a colour.

@@ -206,8 +206,13 @@ html.desk-page body { background: transparent; }
 /* The app draws one pane under the whole card and one under the band (glass.ts), so here every part is empty. */
 .desk[data-look="glass"][data-shell] :is(.desk-chip, .desk-paper, .desk-band, .desk-sheet header, .desk-tile, .desk-compose, .desk-error) { background: transparent; }
 .desk[data-look="glass"][data-shell] .desk-chip { border-color: transparent; }
+/* Clear glass over a dark app has nothing to bend, so in dark mode a sheen and a bright rim show the pane. */
+.desk[data-look="glass"][data-shell] .desk-paper {
+  background: linear-gradient(155deg, light-dark(transparent, rgb(255 255 255 / 0.17)), light-dark(transparent, rgb(255 255 255 / 0.05)) 38%, light-dark(transparent, rgb(255 255 255 / 0.09)));
+  box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.22)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.35));
+}
 /* What lies behind stays in sight, so the words carry their own shade. */
-.desk[data-look="glass"][data-shell] :is(.desk-sheet, .desk-chip) { --shade: light-dark(rgb(255 255 255 / 0.75), rgb(8 9 14 / 0.75)); text-shadow: 0 0 2px var(--shade), 0 0 7px var(--shade); }
+.desk[data-look="glass"][data-shell] :is(.desk-sheet, .desk-chip) { --shade: light-dark(rgb(255 255 255 / 0.75), rgb(8 9 14 / 0.9)); text-shadow: 0 0 1px var(--shade), 0 0 3px var(--shade), 0 0 8px var(--shade), 0 0 14px var(--shade); }
 
 .desk-band { position: relative; flex: none; width: var(--band); overflow: hidden; border-radius: var(--desk-tile-radius); background: var(--kind); color: var(--desk-sign); }
 .desk[data-look="conversation"] .desk-band { border-radius: 999px; }
