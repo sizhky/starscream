@@ -7,7 +7,7 @@ import { AnswerPieces, imageField, NO_STEPS } from '@sutragana/AnswerView.tsx';
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
-import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard, type Edge, type Placed, type Size } from './desk.ts';
+import { answersOf, BAND, bandFit, beat, cardAt, cardQuestions, cardKey, EDGES, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard, type Edge, type Look, type Placed, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
 import { AlertIcon, QuestionIcon, ToolLogo } from './icons.tsx';
 import { ProseInput } from '@sutragana/LivePreviewEditor.tsx';
@@ -15,7 +15,7 @@ import { detail, json, send, store, storedJson, viewProject } from '@sutragana/n
 import { readingLine, wheelPx } from '@sutragana/readingLine.ts';
 
 const PLUGINS = [remarkGfm, remarkCancelled, remarkTodoTail, remarkSoftBreaks, remarkMath];
-const POLL_MS = 3000, OPEN_MS = 120, CLOSE_MS = 300, TILT = 6, BEAT_S = 2.4;
+const POLL_MS = 3000, OPEN_MS = 120, CLOSE_MS = 300, TILT = 6, BEAT_S = 2.4, PREVIEW_MS = 4000;
 const SEEN_KEY = 'starscream-seen';
 /** One card size per monitor. The app names the monitor in ?monitor (Panels.swift). */
 const PARAMS = new URLSearchParams(window.location.search);
@@ -227,7 +227,10 @@ export function Desk() {
 
     /** Opens a card, or none. The card it closes was read, so it stops glowing; a question glows until it is answered. */
     const shownKey = useRef<string | null>(null);
+    const preview = useRef(0);  // The timer of a card that a new look opened. The user did not open it, so it stays unread.
     const show = useCallback((next: string | null) => {
+        clearTimeout(preview.current);
+        preview.current = 0;
         const read = shownKey.current !== next && latest.current.find((c) => cardKey(c) === shownKey.current);
         shownKey.current = next;
         setOpen(next);
@@ -248,14 +251,31 @@ export function Desk() {
             const key = cardAt(p, placed, open, box, size.w);
             // A card stays open while the user types in it, wherever the pointer goes.
             if (open && key !== open && document.hasFocus() && document.activeElement?.closest('.desk-form [contenteditable="true"]')) return;
+            if (preview.current) {
+                if (!key) return;  // The pointer is still in the settings window.
+                if (key === open) show(key);  // The pointer reached the card, so it stays open as any other.
+            }
             if (key === aim.current.key) return;
             clearTimeout(aim.current.timer);
             aim.current = { key, timer: key === open ? 0 : window.setTimeout(() => show(key), key ? OPEN_MS : CLOSE_MS) };
         };
     }, [placed, open, box, size.w, show, sizing]);
+    /** Draws every card in the look that the user chose. A closed card shows little of a look, so the newest one slides out for a moment. */
+    const restyle = useRef<(next: Look) => void>(() => {});
+    useLayoutEffect(() => {
+        restyle.current = (next) => {
+            if (next === look) return;  // The app repeats the look when the page is ready.
+            setLook(next);
+            const newest = placed.reduce<DeskCard | null>((a, { card }) => a && a.at >= card.at ? a : card, null);
+            if (!newest || (open && !preview.current)) return;
+            clearTimeout(preview.current);
+            if (!preview.current) setOpen(cardKey(newest));
+            preview.current = window.setTimeout(() => show(null), PREVIEW_MS);
+        };
+    }, [look, placed, open, show]);
     useEffect(() => {
         const moved = (e: Event) => point.current((e as CustomEvent).detail);
-        const styled = (e: Event) => setLook(lookOf((e as CustomEvent).detail));
+        const styled = (e: Event) => restyle.current(lookOf((e as CustomEvent).detail));
         const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { aim.current.key = null; show(null); } };
         const mouse = (e: PointerEvent) => point.current({ x: e.clientX, y: e.clientY });
         const resized = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -267,7 +287,7 @@ export function Desk() {
         shell?.postMessage({ type: 'ready' });
         return () => {
             window.removeEventListener('starscream:pointer', moved);
-                    window.removeEventListener('starscream:look', styled);
+            window.removeEventListener('starscream:look', styled);
             window.removeEventListener('keydown', escape);
             window.removeEventListener('resize', resized);
             window.removeEventListener('pointermove', mouse);

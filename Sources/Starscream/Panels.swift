@@ -6,6 +6,19 @@ import WebKit
 /// A click works at once, although the panel never becomes key and another app is in front.
 final class CardWebView: WKWebView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Whether fingers lie on the trackpad. A wheel event in the page does not say, and a heading opens only after they lift (Sutragana's readingLine.ts).
+    /// A mouse wheel and the momentum after a lift have no phase.
+    private var fingersDown = false
+
+    override func scrollWheel(with event: NSEvent) {
+        let down = !event.phase.isEmpty && event.phase.isDisjoint(with: [.ended, .cancelled])
+        if down != fingersDown {
+            fingersDown = down
+            evaluateJavaScript("window.dispatchEvent(new CustomEvent('trackpad:fingers', { detail: \(down) }))")
+        }
+        super.scrollWheel(with: event)
+    }
 }
 
 /// A borderless panel refuses the keyboard. This one takes it when the user clicks a field, and the app in front stays in front.
