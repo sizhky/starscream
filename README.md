@@ -25,7 +25,7 @@ Set `SUTRAGANA=<path>` if yours is not in `~/Code/Personal/sutragana`. The insta
 Open the star in the menu bar, then **Settings**: the look, the monitors, the clients and start at login.
 A new look applies at once, and the newest card slides out for 4 seconds to show it.
 The Glass look has a **Frost** slider, from clear to solid.
-**Closed card height** sets how tall the closed cards are on every monitor. On a crowded edge they keep that height and overlap, and the lower end of each card, with its logo, stays in sight.
+**Closed card height** sets how tall the closed cards may be on every monitor. All closed cards have the same height. On a crowded edge they all get shorter alike.
 While the window is open, the screen edge also shows three test cards (`web/samples.ts`). When you clear one, the next of the seven kinds takes its place. Their buttons reach no app.
 
 ## What a card can do

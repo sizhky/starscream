@@ -22,7 +22,7 @@ export const cardQuestions = (asked: AskedQuestion[]) =>
 /** The answers by question, as Claude Code takes them. The notes have no field of their own, so they follow the last answer. */
 export const answersOf = (asked: AskedQuestion[], lines: string[], notes: string) =>
     Object.fromEntries(asked.map((q, i) => [q.question, lines[i] + (notes && i === asked.length - 1 ? `\nNotes: ${notes}` : '')]));
-/** The part of a closed card in sight runs from `y` to `end`, the card's lower edge. Its top may lie higher, under another card. */
+/** A closed card runs from `y` to `end`. */
 export type Placed = { card: DeskCard; y: number; end: number };
 export type Pile = { project: string; y: number; cards: Placed[] };
 export type Box = { x: number; y: number; w: number; h: number };
@@ -48,7 +48,7 @@ const SIGN = 36, LOGO = 40, SHORT = 90;
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(Math.max(low, high), x));
 
-/** The height of a closed card: a share of the screen, which the user sets (Settings.swift, closedHeight). */
+/** The most height of a closed card: a share of the screen, which the user sets (Settings.swift, closedHeight). */
 export const SHARE = 1 / 6;
 export const restHeight = (height: number, share = SHARE) => Math.round(height * share);
 export const shareOf = (value: unknown) => clamp(Number(value) || SHARE, 0.08, 0.4);
@@ -67,27 +67,18 @@ export function heading(c: DeskCard, app: string): { title: string; place: strin
 }
 
 /** The cards in one pile per project. The order does not depend on time, so a new answer never moves a card to another pile.
- *  Every card keeps its height. On a crowded edge they overlap more, and then the piles overlap too. */
+ *  All cards have the same height. On a crowded edge they all get shorter alike. */
 export function piles(cards: DeskCard[], height: number, rest = restHeight(height)): Pile[] {
     const projects = [...new Set(cards.map((c) => c.project))].sort();
-    const behind = cards.length - projects.length, fronts = projects.length - 1;
     // What the chips and the gaps leave for the cards.
     const free = height - 24 - projects.length * (CHIP + GAP);
-    // Each card lies under the one above it, so its lower end stays in sight, where the logo and the first words are.
-    // The first card shows whole and the others share the rest alike: `slot` of a card behind another, `front` of the first card of a later pile.
-    // With too many cards for that, the first one loses its top as well.
-    const least = Math.max(10, Math.min(34, free / Math.max(1, cards.length)));
-    const part = (room: number, among: number, most: number) => Math.max(least, Math.min(most, room / Math.max(1, among)));
-    const slot = part(free - rest, cards.length - 1, rest * 0.85);
-    const front = part(free - rest - behind * slot, fronts, rest);
-    const first = part(free - behind * slot - fronts * front, 1, rest);
+    const each = Math.max(10, Math.min(rest, free / Math.max(1, cards.length)));
     let y = TOP;
-    return projects.map((project, p) => {
-        const lead = p ? front : first;
+    return projects.map((project) => {
         const mine = cards.filter((c) => c.project === project).sort((a, b) => cardKey(a) < cardKey(b) ? -1 : 1);
         const top = y + CHIP;
-        const pile = { project, y, cards: mine.map((card, i) => ({ card, y: i ? top + lead + (i - 1) * slot : top, end: top + lead + i * slot })) };
-        y = top + lead + slot * (mine.length - 1) + GAP;
+        const pile = { project, y, cards: mine.map((card, i) => ({ card, y: top + i * each, end: top + (i + 1) * each })) };
+        y = top + mine.length * each + GAP;
         return pile;
     });
 }
@@ -108,21 +99,13 @@ export function resizeBox(box: Box, edge: Edge, dx: number, dy: number, width: n
     return { x: right - w, y, w, h };
 }
 
-/** The band of a card of which `seen` of its `height` px are in sight: how much of it `shows`, how long its turned question may `run`,
+/** The band of a card of this height: how much of it `shows`, how long its turned question may `run`,
  *  and where the `logo` lies. The logo always stays at the lower end. On a crowded edge the sign moves down beside it, so the question keeps the room. */
-export function bandFit(seen: number, height: number): { shows: number; run: number; logo: 'end' | 'beside' } {
-    // The tilted card that covers this one reaches up to 6 px below its own end.
-    const shows = Math.round(seen >= height ? height - 2 * INSET : seen - INSET - 6), long = shows - SIGN - LOGO;
+export function bandFit(height: number): { shows: number; run: number; logo: 'end' | 'beside' } {
+    const shows = Math.round(height - 2 * INSET), long = shows - SIGN - LOGO;
     if (long >= SHORT) return { shows, run: long, logo: 'end' };
     const run = shows - SIGN - 4;
     return { shows, run: run < 28 ? 0 : run, logo: 'beside' };
-}
-
-/** A closed glass card starts just under the card that covers it, which ends `next` px above this one's end, because glass shows what lies under it.
- *  `under` is the part above that card's edge: as long as its round corner, so no gap shows there. */
-export function glassHeight(rest: number, next = Infinity): { low: number; under: number } {
-    const low = Math.round(Math.min(rest, next + 28));
-    return { low, under: Math.max(0, Math.round(low - next)) };
 }
 
 /** The outline of selected text as one SVG path. The lines of a paragraph touch and share an outline; it runs 3 px outside the text. */

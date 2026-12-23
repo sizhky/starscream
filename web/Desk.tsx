@@ -7,7 +7,7 @@ import { AnswerPieces, CanvasCards, imageField, NO_STEPS } from '@sutragana/Answ
 import { QuestionCard, type Filled } from '@sutragana/AnswerControls.tsx';
 import { askedQuestions, displayAnswer } from '@sutragana/answerBlocks.ts';
 import { remarkCancelled, remarkSoftBreaks, remarkTodoTail } from '@sutragana/answerMarkdown.ts';
-import { answersOf, BAND, bandFit, cardAt, cardQuestions, cardKey, EDGES, glassHeight, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Size } from './desk.ts';
+import { answersOf, BAND, bandFit, cardAt, cardQuestions, cardKey, EDGES, GRIP, heading, INSET, lean, lookOf, openBox, PEEK, piles, resizeBox, restHeight, shareOf, stamp, START, type DeskCard, type Edge, type Look, type Size } from './desk.ts';
 import { CheckIcon, CloseIcon, RevealIcon } from '@sutragana/icons.tsx';
 import { Selected } from './Copied.tsx';
 import { useGlass, type Pane } from './glass.ts';
@@ -408,19 +408,17 @@ export function Desk() {
 
     const lying = placed.map(({ card, y, end }, i) => {
         const key = cardKey(card), isOpen = key === open && !!box;
-        const over = placed.slice(0, i).filter((p) => p !== opened).at(-1);  // The card that covers the top of this one.
-        const glass = look === 'glass' && !isOpen ? glassHeight(rest, over && end - over.end) : undefined;
-        const fit = isOpen ? bandFit(box.h, box.h) : bandFit(end - y, rest);
+        const height = isOpen ? box.h : end - y, fit = bandFit(height);
         const style = {
-            '--y': `${isOpen ? box.y : end - (glass?.low ?? rest)}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--shows': `${fit.shows}px`, '--under': `${glass?.under ?? 0}px`,
+            '--y': `${isOpen ? box.y : y}px`, '--tilt': `${lean(card.session) * TILT}deg`, '--model': card.colour || '#8a6a32', '--shows': `${fit.shows}px`,
             // The open card lies under the others, so it does not cover their bands.
-            width: openBox(y, size.w, size.h, cardSize).w, height: isOpen ? box.h : glass?.low, zIndex: isOpen ? 0 : placed.length - i,
+            width: openBox(y, size.w, size.h, cardSize).w, height, zIndex: isOpen ? 0 : placed.length - i,
         } as React.CSSProperties;
         return { card, key, isOpen, fit, style, state: `${isOpen ? ' open' : ''}${isOpen && sizing ? ' sizing' : ''}` };
     });
 
     return (
-        <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px`, '--rest': `${rest}px` } as React.CSSProperties}>
+        <div ref={root} className="desk" data-look={look} data-shell={shell ? '' : undefined} style={{ '--band': `${BAND}px`, '--inset': `${INSET}px`, '--peek': `${PEEK}px` } as React.CSSProperties}>
             {/* Every glow lies under every card, so none falls on a neighbour. Each pulses a little after the one above it, and all of them share one turn. */}
             <div className="desk-glows">{lying.map(({ key, state, style }, i) => <div key={key} className={`desk-glow${state}`} style={{ ...style, '--lag': i / lying.length } as React.CSSProperties} />)}</div>
             {lying.map(({ card, key, isOpen, fit, style, state }) => {
