@@ -143,8 +143,8 @@ html.desk-page body { background: transparent; }
   transition: transform 0.4s var(--ease);
 }
 
-.desk-card {
-  --kind: var(--desk-done);
+/* A card and its glow are two elements in the same place, and they move alike. */
+.desk-card, .desk-glow {
   /* A dark model colour gives no light, so the glow keeps its hue and gets brighter. */
   --glow: oklch(from var(--model) max(l, 0.66) c h);
   position: absolute;
@@ -152,30 +152,32 @@ html.desk-page body { background: transparent; }
   right: 0;
   height: var(--rest);
   border-radius: var(--desk-radius);
-  font-size: var(--desk-size);
   transform-origin: 0 50%;
   transform: translate(calc(100% - var(--peek)), var(--y)) rotate(var(--tilt));
   transition: transform 0.55s cubic-bezier(0.2, 1.25, 0.4, 1), height 0.34s var(--ease);
 }
+.desk-card { --kind: var(--desk-done); font-size: var(--desk-size); }
 /* A new card spins in from outside the screen. */
 @starting-style {
-  .desk-card { transform: translate(calc(100% + 90px), calc(var(--y) - 130px)) rotate(38deg); }
+  .desk-card, .desk-glow { transform: translate(calc(100% + 90px), calc(var(--y) - 130px)) rotate(38deg); }
 }
 .desk-card[data-event="input_needed"] { --kind: var(--desk-ask); }
 .desk-card[data-event="failed"] { --kind: var(--desk-fail); }
-.desk-card.open { transform: translate(calc(-16px - var(--peek)), var(--y)); transition: transform 0.34s var(--ease), height 0.34s var(--ease); }
-.desk-card.open.sizing { transition: none; }
+:is(.desk-card, .desk-glow).open { transform: translate(calc(-16px - var(--peek)), var(--y)); transition: transform 0.34s var(--ease), height 0.34s var(--ease); }
+:is(.desk-card, .desk-glow).open.sizing { transition: none; }
 
 /* Only the glow shows the model. Each layer keeps one shadow and pulses its opacity, so a beat paints nothing again.
-   Every card pulses all the time, each at its own moment (Desk.tsx, timeBeats). The open card adds a larger, faster glow. */
-.desk-card::before, .desk-card::after { content: ""; position: absolute; inset: 0; border-radius: var(--desk-radius); pointer-events: none; }
-.desk-card::before {
+   Every card pulses all the time, each at its own moment (Desk.tsx, timeBeats). The open card adds a larger, faster glow.
+   The glows lie under all cards. Glass would still show them, so there glass.ts cuts the shape of every card out of this layer. */
+.desk-glows { position: absolute; inset: 0; pointer-events: none; }
+.desk-glow::before, .desk-glow::after { content: ""; position: absolute; inset: 0; border-radius: var(--desk-radius); pointer-events: none; }
+.desk-glow::before {
   box-shadow: 0 0 16px 4px var(--glow), 0 0 54px 15px color-mix(in srgb, var(--glow) 65%, transparent);
   animation: desk-breathe 2.4s ease-in-out infinite;
   animation-delay: var(--beat);
 }
-.desk-card.open::before { animation-duration: 1.5s; animation-delay: 0s; }
-.desk-card.open::after {
+.desk-glow.open::before { animation-duration: 1.5s; animation-delay: 0s; }
+.desk-glow.open::after {
   z-index: -1;
   box-shadow: 0 0 30px 10px var(--glow), 0 0 110px 38px color-mix(in srgb, var(--glow) 75%, transparent);
   animation: desk-scream 1.5s ease-in-out infinite;
@@ -183,14 +185,14 @@ html.desk-page body { background: transparent; }
 @keyframes desk-breathe { 50% { opacity: 0.3; } }
 @keyframes desk-scream { 50% { opacity: 0.25; } }
 /* The glow follows the cut corners, which a box shadow cannot. */
-.desk[data-look="cockpit"] .desk-card::before, .desk[data-look="cockpit"] .desk-card.open::after {
+.desk[data-look="cockpit"] .desk-glow::before, .desk[data-look="cockpit"] .desk-glow.open::after {
   box-shadow: none;
   background:
     linear-gradient(135deg, transparent 10px, var(--glow) 10.5px) 0 0 / 100% 51% no-repeat,
     linear-gradient(315deg, transparent 10px, var(--glow) 10.5px) 0 100% / 100% 51% no-repeat;
   filter: drop-shadow(0 0 7px var(--glow)) drop-shadow(0 0 24px var(--glow));
 }
-.desk[data-look="cockpit"] .desk-card.open::after { filter: drop-shadow(0 0 14px var(--glow)) drop-shadow(0 0 48px var(--glow)); }
+.desk[data-look="cockpit"] .desk-glow.open::after { filter: drop-shadow(0 0 14px var(--glow)) drop-shadow(0 0 48px var(--glow)); }
 
 .desk-paper {
   position: absolute;
@@ -221,6 +223,13 @@ html.desk-page body { background: transparent; }
 .desk-kind { display: block; width: 20px; height: 20px; margin: 10px auto 0; stroke-width: 2.2; }
 /* The app's logo lies at the end of the part of the band that no other card covers. */
 .desk-logo { position: absolute; top: calc(var(--shows) - 34px); left: calc(50% - 12px); width: 24px; height: 24px; transition: top 0.34s var(--ease); }
+/* A short strip has the sign and the logo side by side, and the question in smaller letters below them. */
+.desk-band.short .desk-kind { width: 18px; height: 18px; margin: 12px 0 0 11px; }
+.desk-band.short .desk-logo { top: 12px; left: 35px; width: 18px; height: 18px; }
+.desk-band.short span { font-size: var(--type-sm); line-height: 1.2; }
+.desk-band.short i { -webkit-line-clamp: 4; }
+/* The band of a covered glass card ends at the edge of the card on top, which would show its colour. */
+.desk[data-look="glass"] .desk-band { margin-bottom: max(0px, var(--under) - 6px); }
 /* The question reads from the bottom to the top. Its box ends above the logo, so the first words always show. */
 .desk-band span {
   position: absolute;
@@ -337,5 +346,5 @@ html.desk-page body { background: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desk-card, .desk-card::before, .desk-card::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
+  .desk-card, .desk-glow, .desk-glow::before, .desk-glow::after, .desk-chip, .desk-sheet, .desk-logo, .desk-jump, .desk .desk-paper { animation: none; transition: none; }
 }

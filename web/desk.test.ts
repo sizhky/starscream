@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { answersOf, bandFit, beat, cardAt, cardKey, cardQuestions, glassHeight, GRIP, heading, lean, LOOKS, openBox, outline, PEEK, piles, resizeBox, restHeight, stamp, START, type DeskCard } from './desk.ts';
-import { placedAt } from './glass.ts';
+import { outside, placedAt, type Pane } from './glass.ts';
 import { samples } from './samples.ts';
 
 const card = (session: string, project: string, at = '1'): DeskCard =>
@@ -83,12 +83,22 @@ test('neighbours pulse at different moments, also when a card lands between them
     assert.ok(apart(beat(0.3, 0.3), 0.3) > 0.4);
 });
 
-test('a crowded band shortens the question first, then drops the logo', () => {
+test('a crowded band moves the logo beside the sign, so the question still shows', () => {
     const rest = restHeight(1400);
-    assert.deepEqual(bandFit(20, rest), { shows: 6, run: 0, logo: false });
+    assert.deepEqual(bandFit(20, rest), { shows: 6, run: 0, logo: null });
+    assert.deepEqual(bandFit(103, 560), { shows: 89, run: 49, logo: 'beside' });
+    assert.equal(bandFit(rest, rest).logo, 'end');
     const fits = Array.from({ length: rest }, (_, seen) => bandFit(seen, rest));
     assert.ok(fits.every((f) => f.logo || f.run === 0) && fits.some((f) => f.logo && f.run === 0));
     assert.ok(bandFit(rest, rest).run > 130 && bandFit(restHeight(950), restHeight(950)).run > 60);
+});
+
+test('the glow lies outside every glass card, also where two cards overlap', () => {
+    const pane = (y: number, h: number, turn = 0): Pane => ({ id: `${y}`, role: 'sheet', x: 80, y, w: 40, h, radius: 0, turn });
+    assert.equal(outside([], 100, 50), 'M0 0H100V50H0Z');
+    assert.equal(outside([pane(20, 20), pane(30, 20)], 100, 50), 'M0 0H100V10H0ZM0 10H60V40H0ZM0 40H100V50H0Z');
+    assert.equal(outside([{ ...pane(20, 20), role: 'band' }], 100, 50), 'M0 0H100V50H0Z');
+    assert.ok(outside([pane(25, 20, 6)], 100, 50).split('M').length > 4);  // A turned card has a slanted edge.
 });
 
 test('the menu of the app names the same looks', () => {
